@@ -26,11 +26,14 @@ final class Prefs {
 
     static boolean hasSource() { return !get("type", "").isEmpty(); }
 
-    static Set<String> hidden() {
-        return new HashSet<String>(sp.getStringSet("hidden", new HashSet<String>()));
+    /** Groups left out, by what they hold: 0 TV, 1 Films, 2 Séries. */
+    static Set<String> hidden(int kind) {
+        return new HashSet<String>(sp.getStringSet(kind == 0 ? "hidden" : "hidden" + kind, new HashSet<String>()));
     }
 
-    static void setHidden(Set<String> s) { sp.edit().putStringSet("hidden", new HashSet<String>(s)).apply(); }
+    static void setHidden(int kind, Set<String> s) {
+        sp.edit().putStringSet(kind == 0 ? "hidden" : "hidden" + kind, new HashSet<String>(s)).apply();
+    }
 
     static long getLong(String k, long d) { return sp.getLong(k, d); }
 

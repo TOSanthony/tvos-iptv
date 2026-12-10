@@ -90,14 +90,22 @@ final class HomeScreen extends FrameLayout implements MainActivity.Back {
         p.onShow();
     }
 
-    /** Up from the content goes back to the tab that's showing, not the nearest one. */
+    /**
+     * Up from the content goes back to the tab that's showing, not the nearest one, and also when nothing is above:
+     * the top of a grid or of Réglages is the way back to the tabs.
+     */
     @Override public View focusSearch(View focused, int direction) {
         View next = super.focusSearch(focused, direction);
-        if (direction == View.FOCUS_UP && next != null && next.getParent() == bar && focused != null
-                && focused.getParent() != bar) {
-            return tabs[tab];
+        if (direction == View.FOCUS_UP && focused != null && tab >= 0 && focused.getParent() != bar) {
+            boolean inContent = next != null && isIn(content, next);
+            if (!inContent) return tabs[tab];
         }
         return next;
+    }
+
+    private static boolean isIn(View parent, View v) {
+        for (android.view.ViewParent p = v.getParent(); p != null; p = p.getParent()) if (p == parent) return true;
+        return false;
     }
 
     @Override public boolean onBack() {

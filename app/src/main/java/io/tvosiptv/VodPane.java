@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** The Films and Séries tabs: one row of posters per category. OK on a poster opens its page. */
 final class VodPane extends Pane {
@@ -30,6 +31,7 @@ final class VodPane extends Pane {
     private final TextView empty;
     private Map<String, List<Channel>> data;
     private List<String> names = new ArrayList<String>();
+    private Set<String> hiddenSeen = new java.util.HashSet<String>();
     /** The first poster showing and where it sits: every row follows it, so the posters stay in columns. */
     private int leadPos = 0;
     private int leadOff = 0;
@@ -79,14 +81,19 @@ final class VodPane extends Pane {
         reload();
     }
 
-    /** Reads the categories again, only when the list was read again (a new map): keeps the place otherwise. */
+    /** Reads the categories again, only when the list was read again or the shown groups changed: keeps the place otherwise. */
     private void reload() {
         Map<String, List<Channel>> now = kind == 1 ? Library.movies : Library.shows;
-        if (now == data) return;
+        Set<String> hid = Prefs.hidden(kind);
+        if (now == data && hid.equals(hiddenSeen)) return;
+        if (now != data) {
+            leadPos = 0;
+            leadOff = 0;
+        }
         data = now;
-        leadPos = 0;
-        leadOff = 0;
-        names = new ArrayList<String>(now.keySet());
+        hiddenSeen = hid;
+        names = new ArrayList<String>();
+        for (String n : now.keySet()) if (!hid.contains(n)) names.add(n);
         rows.getAdapter().notifyDataSetChanged();
         empty.setVisibility(names.isEmpty() ? View.VISIBLE : View.GONE);
     }

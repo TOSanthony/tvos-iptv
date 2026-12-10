@@ -30,6 +30,10 @@ final class SettingsScreen extends Pane implements Updates.Listener {
     private final LinearLayout groupsBox;
     private final RecyclerView groupsList;
     private List<String> groupNames = new ArrayList<String>();
+    private static final String[] KINDS = {"TV", "Films", "Séries"};
+    /** -1: the choice between TV, Films and Séries; else the kind whose groups are listed. */
+    private int groupKind = -1;
+    private TextView groupsTitle;
     private boolean updating;
 
     SettingsScreen(MainActivity a) {
@@ -59,7 +63,8 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         groupsBox = new LinearLayout(a);
         groupsBox.setOrientation(LinearLayout.VERTICAL);
         groupsBox.setGravity(Gravity.CENTER_HORIZONTAL);
-        groupsBox.addView(title("Groupes affichés"));
+        groupsTitle = title("Groupes affichés");
+        groupsBox.addView(groupsTitle);
         groupsList = new RecyclerView(a);
         groupsList.setLayoutManager(new LinearLayoutManager(a));
         groupsList.setClipToPadding(false);
@@ -155,7 +160,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         theme.set("Thème", THEMES[Prefs.themeMode()]);
         boolean xt = Source.XTREAM.equals(Prefs.get("type", ""));
         format.set("Format des chaînes (Xtream)", xt ? ("ts".equals(Prefs.get("ext", "m3u8")) ? "TS" : "M3U8 (HLS)") : "Sans objet");
-        int hidden = Prefs.hidden().size();
+        int hidden = Prefs.hidden(0).size() + Prefs.hidden(1).size() + Prefs.hidden(2).size();
         groupsRow.set("Groupes affichés", hidden == 0 ? "Tous" : hidden + " masqué" + (hidden > 1 ? "s" : ""));
         if (!updating) {
             long t = Prefs.updated();
@@ -178,10 +183,17 @@ final class SettingsScreen extends Pane implements Updates.Listener {
     }
 
     private void openGroups() {
-        groupNames = Library.groupNames();
-        groupsList.getAdapter().notifyDataSetChanged();
+        groupKind = -1;
         menu.setVisibility(View.GONE);
         groupsBox.setVisibility(View.VISIBLE);
+        showGroupList();
+    }
+
+    private void showGroupList() {
+        groupsTitle.setText(groupKind < 0 ? "Groupes affichés" : "Groupes · " + KINDS[groupKind]);
+        groupNames = groupKind < 0 ? new ArrayList<String>() : Library.groupNames(groupKind);
+        groupsList.getAdapter().notifyDataSetChanged();
+        groupsList.scrollToPosition(0);
         groupsList.post(new Runnable() {
             @Override public void run() {
                 View first = groupsList.getChildAt(0);
@@ -192,6 +204,11 @@ final class SettingsScreen extends Pane implements Updates.Listener {
 
     @Override boolean onBack() {
         if (groupsBox.getVisibility() == View.VISIBLE) {
+            if (groupKind >= 0) {
+                groupKind = -1;
+                showGroupList();
+                return true;
+            }
             groupsBox.setVisibility(View.GONE);
             menu.setVisibility(View.VISIBLE);
             refreshValues();
@@ -220,30 +237,43 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         }
 
         @Override public void onBindViewHolder(final VH h, int pos) {
+            if (groupKind < 0) {
+                final int k = pos;
+                int n = Prefs.hidden(k).size();
+                h.row.set(KINDS[k], n == 0 ? "Tous" : n + " masqué" + (n > 1 ? "s" : ""));
+                h.row.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        groupKind = k;
+                        showGroupList();
+                    }
+                });
+                return;
+            }
+            final int kind = groupKind;
             if (pos == 0) {
                 h.row.set("Tout afficher", "");
                 h.row.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        Prefs.setHidden(new HashSet<String>());
+                        Prefs.setHidden(kind, new HashSet<String>());
                         notifyDataSetChanged();
                     }
                 });
                 return;
             }
             final String name = groupNames.get(pos - 1);
-            h.row.set(name, Prefs.hidden().contains(name) ? "" : "✓");
+            h.row.set(name, Prefs.hidden(kind).contains(name) ? "" : "✓");
             h.row.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    Set<String> hidden = Prefs.hidden();
+                    Set<String> hidden = Prefs.hidden(kind);
                     if (!hidden.remove(name)) hidden.add(name);
-                    Prefs.setHidden(hidden);
+                    Prefs.setHidden(kind, hidden);
                     h.row.set(name, hidden.contains(name) ? "" : "✓");
                 }
             });
         }
 
         @Override public int getItemCount() {
-            return groupNames.size() + 1;
+            return groupKind < 0 ? KINDS.length : groupNames.size() + 1;
         }
     }
 }

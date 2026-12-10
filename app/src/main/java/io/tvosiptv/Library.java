@@ -173,6 +173,12 @@ final class Library {
         MAIN.post(r);
     }
 
+    /** The groups of TV (0), Films (1) or Séries (2), hidden or not. */
+    static List<String> groupNames(int kind) {
+        Map<String, List<Channel>> m = kind == 0 ? live : kind == 1 ? movies : shows;
+        return new ArrayList<String>(m.keySet());
+    }
+
     /** All live groups, hidden or not. */
     static List<String> groupNames() {
         return new ArrayList<String>(live.keySet());
@@ -180,7 +186,7 @@ final class Library {
 
     /** The groups the person left on. */
     static List<String> visibleGroups() {
-        Set<String> hidden = Prefs.hidden();
+        Set<String> hidden = Prefs.hidden(0);
         List<String> out = new ArrayList<String>();
         for (String g : live.keySet()) if (!hidden.contains(g)) out.add(g);
         return out;
@@ -188,7 +194,7 @@ final class Library {
 
     /** Every live channel of the visible groups, in order. */
     static List<Channel> visibleAll() {
-        Set<String> hidden = Prefs.hidden();
+        Set<String> hidden = Prefs.hidden(0);
         List<Channel> out = new ArrayList<Channel>();
         for (Map.Entry<String, List<Channel>> e : live.entrySet()) if (!hidden.contains(e.getKey())) out.addAll(e.getValue());
         return out;
