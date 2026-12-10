@@ -1,0 +1,172 @@
+package io.tvosiptv;
+
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Rect;
+import android.graphics.Typeface;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/** The Films and Séries tabs: one row of posters per category. OK on a poster opens its page. */
+final class VodPane extends Pane {
+    private static final int ROW_H = 60 + PosterCard.H + PosterCard.T + 50;
+
+    private final MainActivity act;
+    private final int kind;
+    private final RecyclerView rows;
+    private final TextView empty;
+    private Map<String, List<Channel>> data;
+    private List<String> names = new ArrayList<String>();
+
+    VodPane(MainActivity a, int kind) {
+        super(a);
+        act = a;
+        this.kind = kind;
+
+        rows = new RecyclerView(a);
+        rows.setLayoutManager(new LinearLayoutManager(a));
+        rows.setClipToPadding(false);
+        rows.setClipChildren(false);
+        rows.setItemAnimator(null);
+        rows.setFocusable(false);
+        rows.setPadding(0, Ui.px(10), 0, Ui.px(60));
+        rows.setAdapter(new RowsAdapter());
+        addView(rows, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        empty = new TextView(a);
+        empty.setText(kind == 1 ? "Aucun film dans cette liste.\nOuvrez Réglages, puis « Mettre à jour la liste »."
+                : "Aucune série dans cette liste.\nOuvrez Réglages, puis « Mettre à jour la liste ».");
+        empty.setGravity(Gravity.CENTER);
+        empty.setTextColor(Look.sub());
+        empty.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(32));
+        addView(empty, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+
+        reload();
+    }
+
+    @Override void onShow() {
+        reload();
+    }
+
+    /** Reads the categories again, only when the list was read again (a new map): keeps the place otherwise. */
+    private void reload() {
+        Map<String, List<Channel>> now = kind == 1 ? Library.movies : Library.shows;
+        if (now == data) return;
+        data = now;
+        names = new ArrayList<String>(now.keySet());
+        rows.getAdapter().notifyDataSetChanged();
+        empty.setVisibility(names.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private void open(Channel ch) {
+        Library.detail = ch;
+        act.startActivity(new Intent(act, DetailActivity.class));
+    }
+
+    private final class RowsAdapter extends RecyclerView.Adapter<RowsAdapter.VH> {
+        final class VH extends RecyclerView.ViewHolder {
+            final TextView head;
+            final PostersAdapter posters;
+
+            VH(LinearLayout v, TextView head, PostersAdapter posters) {
+                super(v);
+                this.head = head;
+                this.posters = posters;
+            }
+        }
+
+        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
+            Context c = parent.getContext();
+            LinearLayout col = new LinearLayout(c);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setClipChildren(false);
+            col.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(ROW_H)));
+
+            TextView head = new TextView(c);
+            head.setTextColor(Look.text());
+            head.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(34));
+            head.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            head.setSingleLine(true);
+            head.setPadding(Ui.px(90), 0, Ui.px(90), 0);
+            col.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(60)));
+
+            RecyclerView row = new RecyclerView(c);
+            row.setLayoutManager(new LinearLayoutManager(c, LinearLayoutManager.HORIZONTAL, false));
+            row.setClipToPadding(false);
+            row.setClipChildren(false);
+            row.setItemAnimator(null);
+            row.setFocusable(false);
+            row.setPadding(Ui.px(90 - 12), Ui.px(20), Ui.px(90), Ui.px(10));
+            row.addItemDecoration(new RecyclerView.ItemDecoration() {
+                @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State s) {
+                    out.set(Ui.px(12), 0, Ui.px(12), 0);
+                }
+            });
+            PostersAdapter pa = new PostersAdapter();
+            row.setAdapter(pa);
+            col.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            return new VH(col, head, pa);
+        }
+
+        @Override public void onBindViewHolder(VH h, int pos) {
+            String name = names.get(pos);
+            List<Channel> list = data.get(name);
+            if (list == null) list = new ArrayList<Channel>();
+            h.head.setText(name);
+            h.posters.setItems(list);
+        }
+
+        @Override public int getItemCount() {
+            return names.size();
+        }
+    }
+
+    private final class PostersAdapter extends RecyclerView.Adapter<PostersAdapter.VH> {
+        final class VH extends RecyclerView.ViewHolder {
+            final PosterCard card;
+
+            VH(PosterCard c) {
+                super(c);
+                card = c;
+            }
+        }
+
+        private List<Channel> items = new ArrayList<Channel>();
+
+        void setItems(List<Channel> list) {
+            items = list;
+            notifyDataSetChanged();
+        }
+
+        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
+            PosterCard c = new PosterCard(parent.getContext(), PosterCard.W, PosterCard.H, true);
+            c.setLayoutParams(new RecyclerView.LayoutParams(Ui.px(PosterCard.W), Ui.px(PosterCard.H + PosterCard.T)));
+            return new VH(c);
+        }
+
+        @Override public void onBindViewHolder(final VH h, int pos) {
+            h.card.bind(items.get(pos));
+            h.card.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    int p = h.getBindingAdapterPosition();
+                    if (p != RecyclerView.NO_POSITION) open(items.get(p));
+                }
+            });
+        }
+
+        @Override public int getItemCount() {
+            return items.size();
+        }
+    }
+}

@@ -29,15 +29,22 @@ Sister project: TOSanthony/free-my-tv (the tvOS-style home screen); its measurem
 ## Layout
 
 - `MainActivity` shows `LoginScreen` (first run, or "Changer de playlist") or `HomeScreen` (tabs TV, Films, Séries,
-  Réglages). Each tab is a `Pane`: `LiveScreen` (group chips + 5-column grid of `ChannelCard`), `NoticePane` (Films and
-  Séries until step 2), `SettingsScreen` (theme, stream format, groups shown, update, change playlist).
-- `PlayerActivity` plays a live channel (Up/Down zap in the list it was opened from, OK shows the banner).
+  Réglages). Each tab is a `Pane`: `LiveScreen` (group chips + 5-column grid of `ChannelCard`), `VodPane` (Films and
+  Séries: one row of `PosterCard` per category; OK opens `DetailActivity`), `SettingsScreen` (theme, stream format, groups shown, update, change playlist).
+- `PlayerActivity` plays a live channel (Up/Down zap in the list it was opened from, OK shows the banner), a movie or
+  an episode (Left/Right jump 10 s, held 30 s, OK pauses, starts where the person stopped, goes on to the next episode).
+  Where they stopped is `Resume`, in the private preferences under a hash of the address (0 none, -1 seen).
+- `DetailActivity`: a movie's page (Lecture / Reprendre / Depuis le début) or a series' (seasons, episodes). Xtream gives
+  the summary and episodes at open time (`get_vod_info`, `get_series_info`, off the UI thread through `Library.background`);
+  an M3U list's episodes are gathered by series from names like "Show S01E02" (`Library.set`, `Library.episodes`).
 - Data: `Source` (what the person signed in with) → `Library.refresh` → `M3u` or `Xtream` → `channels.tsv` in the app's
-  files, read again at start (`Library.load`). `Channel.kind`: 0 live, 1 movie, 2 series.
+  files, read again at start (`Library.load`). `Channel.kind`: 0 live, 1 movie, 2 series. An Xtream series is stored as
+  address `series:<id>`; its episodes are not stored. A server without films or series, or failing there, still gives its channels.
 
 ## Next steps (the person's plan)
 
 1. Done in the first push: sign-in, tabs, live groups and channels, player, light/dark, Settings.
-2. Films and Séries tabs: rows, detail page, resume playback (Xtream `get_vod_*` / `get_series*`, M3U `/movie/` `/series/`).
+2. Done (not tried yet): Films and Séries tabs: rows, detail page, resume playback. Still to do there: a hero banner,
+   hiding categories in Réglages, "recently added" row.
 3. EPG (XMLTV): the programme on now and next on each channel, the banner and a guide.
 4. Settings and search: profiles, on-screen keyboard like tvOS's, favourites.

@@ -6,15 +6,18 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.text.TextPaint;
+import android.text.TextUtils;
 import android.view.View;
 
 /** A line of a settings list: a title, and a value on the right. White when focused. */
 final class RowView extends View {
     private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint tx = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint tx = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private String title = "";
     private String value = "";
+    private String shown = "";
 
     RowView(Context c) {
         super(c);
@@ -27,7 +30,22 @@ final class RowView extends View {
     void set(String title, String value) {
         this.title = title;
         this.value = value;
+        fit();
         invalidate();
+    }
+
+    /** A long title is cut to leave room for the value: done here, not while drawing. */
+    private void fit() {
+        shown = title;
+        int w = getWidth();
+        if (w <= 0) return;
+        float room = w - 2 * Ui.pf(36) - tx.measureText(value) - Ui.pf(30);
+        if (room > 0) shown = TextUtils.ellipsize(title, tx, room, TextUtils.TruncateAt.END).toString();
+    }
+
+    @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        fit();
     }
 
     @Override protected void onFocusChanged(boolean gained, int direction, Rect previous) {
@@ -45,7 +63,7 @@ final class RowView extends View {
         float pad = Ui.pf(36);
         tx.setTextAlign(Paint.Align.LEFT);
         tx.setColor(f ? Look.focusText() : Look.text());
-        c.drawText(title, pad, y, tx);
+        c.drawText(shown, pad, y, tx);
         tx.setTextAlign(Paint.Align.RIGHT);
         tx.setColor(f ? 0xFF6C6C70 : Look.sub());
         c.drawText(value, getWidth() - pad, y, tx);

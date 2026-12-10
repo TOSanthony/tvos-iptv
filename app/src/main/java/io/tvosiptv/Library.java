@@ -15,12 +15,17 @@ import java.io.OutputStreamWriter;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** The channels, kept on the TV so the app opens at once, and read again when the person asks. */
 final class Library {
@@ -32,12 +37,23 @@ final class Library {
     /** Live channels by group, in the order the playlist lists them. */
     static volatile Map<String, List<Channel>> live = new LinkedHashMap<String, List<Channel>>();
     static volatile int total = 0;
+    /** Movies and series by category, as the playlist lists them. */
+    static volatile Map<String, List<Channel>> movies = new LinkedHashMap<String, List<Channel>>();
+    static volatile Map<String, List<Channel>> shows = new LinkedHashMap<String, List<Channel>>();
+    /** The episodes of a series made from an M3U list, by the series' key ("mseries:" address). */
+    static volatile Map<String, List<Episode>> episodes = new HashMap<String, List<Episode>>();
+
+    /** The movie or series whose page is open. */
+    static Channel detail;
 
     /** What the player zaps through: the list the person opened a channel from. */
     static List<Channel> zapList = new ArrayList<Channel>();
     static int zapPos = 0;
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
+    private static final ExecutorService FETCH = Executors.newFixedThreadPool(2);
+    /** "Show name S01E02 Title" in an M3U list. */
+    private static final Pattern SXE = Pattern.compile("^(.*?)[\\s._-]*[Ss](\\d{1,3})\\s*[Ee](\\d{1,4})\\b[\\s._:-]*(.*)$");
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private Library() {}
@@ -88,21 +104,73 @@ final class Library {
         if (!tmp.renameTo(file(c))) throw new IOException("Écriture impossible");
     }
 
+    private static void add(Map<String, List<Channel>> m, Channel ch) {
+        List<Channel> l = m.get(ch.group);
+        if (l == null) {
+            l = new ArrayList<Channel>();
+            m.put(ch.group, l);
+        }
+        l.add(ch);
+    }
+
     private static void set(List<Channel> all) {
         LinkedHashMap<String, List<Channel>> g = new LinkedHashMap<String, List<Channel>>();
+        LinkedHashMap<String, List<Channel>> mv = new LinkedHashMap<String, List<Channel>>();
+        LinkedHashMap<String, List<Channel>> sh = new LinkedHashMap<String, List<Channel>>();
+        HashMap<String, List<Episode>> eps = new HashMap<String, List<Episode>>();
         int n = 0;
         for (Channel ch : all) {
-            if (ch.kind != 0) continue;
-            List<Channel> l = g.get(ch.group);
-            if (l == null) {
-                l = new ArrayList<Channel>();
-                g.put(ch.group, l);
+            if (ch.kind == 0) {
+                add(g, ch);
+                n++;
+            } else if (ch.kind == 1) {
+                add(mv, ch);
+            } else if (ch.url.startsWith("series:")) {
+                add(sh, ch);
+            } else {
+                // An M3U list gives every episode as its own entry: gather them by series.
+                String series = ch.name == null ? "" : ch.name.trim();
+                int season = 1;
+                int num = 1;
+                String title = "";
+                Matcher m = SXE.matcher(series);
+                if (m.matches() && !m.group(1).trim().isEmpty()) {
+                    series = m.group(1).trim();
+                    season = Integer.parseInt(m.group(2));
+                    num = Integer.parseInt(m.group(3));
+                    title = m.group(4).trim();
+                }
+                String key = "mseries:" + ch.group + "\u0001" + series;
+                List<Episode> l = eps.get(key);
+                if (l == null) {
+                    l = new ArrayList<Episode>();
+                    eps.put(key, l);
+                    add(sh, new Channel(series, ch.group, ch.logo, key, "", 2));
+                }
+                l.add(new Episode(season, num, title, ch.url, ""));
             }
-            l.add(ch);
-            n++;
+        }
+        for (List<Episode> l : eps.values()) {
+            Collections.sort(l, new Comparator<Episode>() {
+                @Override public int compare(Episode a, Episode b) {
+                    return a.season != b.season ? (a.season < b.season ? -1 : 1) : (a.number < b.number ? -1 : a.number > b.number ? 1 : 0);
+                }
+            });
         }
         total = n;
         live = g;
+        movies = mv;
+        shows = sh;
+        episodes = eps;
+    }
+
+    /** Work that must not wait behind a playlist download: a page's details. */
+    static void background(Runnable r) {
+        FETCH.execute(r);
+    }
+
+    static void ui(Runnable r) {
+        MAIN.post(r);
     }
 
     /** All live groups, hidden or not. */
@@ -162,6 +230,17 @@ final class Library {
                     } else {
                         Xtream.check(s);
                         list = Xtream.live(s);
+                        // A subscription without films or series, or a server that fails there, still gives its channels.
+                        try {
+                            list.addAll(Xtream.movies(s));
+                        } catch (Exception e) {
+                            // Skipped.
+                        }
+                        try {
+                            list.addAll(Xtream.shows(s));
+                        } catch (Exception e) {
+                            // Skipped.
+                        }
                     }
                     if (list.isEmpty()) throw new IOException("La liste est vide");
                     save(app, list);

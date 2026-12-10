@@ -12,11 +12,15 @@ final class ZapOverlay extends View {
     private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tx = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
+    private final RectF bar = new RectF();
     private String name = "";
     private String sub = "";
     private String count = "";
     private String center;
     private boolean banner;
+    private boolean vod;
+    private long posMs;
+    private long durMs;
 
     ZapOverlay(Context c) {
         super(c);
@@ -29,6 +33,20 @@ final class ZapOverlay extends View {
         this.sub = sub;
         this.count = count;
         invalidate();
+    }
+
+    /** A movie or an episode: the banner is taller and shows the progress. */
+    void setVod(boolean v) {
+        vod = v;
+        posMs = 0;
+        durMs = 0;
+        invalidate();
+    }
+
+    void setProgress(long pos, long dur) {
+        posMs = pos;
+        durMs = dur;
+        if (banner) invalidate();
     }
 
     void showBanner(boolean on) {
@@ -49,7 +67,7 @@ final class ZapOverlay extends View {
         float w = getWidth();
         float h = getHeight();
         if (banner) {
-            r.set(Ui.pf(90), h - Ui.pf(260), w - Ui.pf(90), h - Ui.pf(90));
+            r.set(Ui.pf(90), h - Ui.pf(vod ? 320 : 260), w - Ui.pf(90), h - Ui.pf(90));
             bg.setColor(0xDD1C1C1E);
             c.drawRoundRect(r, Ui.pf(44), Ui.pf(44), bg);
             tx.setTextAlign(Paint.Align.LEFT);
@@ -61,6 +79,20 @@ final class ZapOverlay extends View {
             c.drawText(sub, r.left + Ui.pf(44), r.top + Ui.pf(132), tx);
             tx.setTextAlign(Paint.Align.RIGHT);
             c.drawText(count, r.right - Ui.pf(44), r.top + Ui.pf(84), tx);
+            if (vod && durMs > 0) {
+                String t = Resume.time(posMs) + " / " + Resume.time(durMs);
+                c.drawText(t, r.right - Ui.pf(44), r.top + Ui.pf(132), tx);
+                float x0 = r.left + Ui.pf(44);
+                float x1 = r.right - Ui.pf(44);
+                float y = r.bottom - Ui.pf(44);
+                bar.set(x0, y, x1, y + Ui.pf(8));
+                bg.setColor(0x55FFFFFF);
+                c.drawRoundRect(bar, Ui.pf(4), Ui.pf(4), bg);
+                float f = Math.max(0f, Math.min(1f, posMs / (float) durMs));
+                bar.set(x0, y, x0 + (x1 - x0) * f, y + Ui.pf(8));
+                bg.setColor(0xFFFFFFFF);
+                c.drawRoundRect(bar, Ui.pf(4), Ui.pf(4), bg);
+            }
         }
         if (center != null) {
             tx.setTextAlign(Paint.Align.CENTER);

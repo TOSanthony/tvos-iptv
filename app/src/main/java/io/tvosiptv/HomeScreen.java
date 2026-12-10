@@ -86,8 +86,8 @@ final class HomeScreen extends FrameLayout implements MainActivity.Back {
     private Pane pane(int i) {
         if (panes[i] == null) {
             if (i == 0) panes[i] = new LiveScreen(act);
-            else if (i == 1) panes[i] = new NoticePane(act, "Films", "Les films et les séries arrivent à la prochaine étape.");
-            else if (i == 2) panes[i] = new NoticePane(act, "Séries", "Les films et les séries arrivent à la prochaine étape.");
+            else if (i == 1) panes[i] = new VodPane(act, 1);
+            else if (i == 2) panes[i] = new VodPane(act, 2);
             else panes[i] = new SettingsScreen(act);
         }
         return panes[i];

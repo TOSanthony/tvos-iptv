@@ -1,0 +1,143 @@
+package io.tvosiptv;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Outline;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.text.TextPaint;
+import android.text.TextUtils;
+import android.view.View;
+import android.view.ViewOutlineProvider;
+
+/** A movie's or series' poster, its title underneath. In a row it lifts when focused; on a page it only shows. */
+final class PosterCard extends View {
+    static final int W = 210;
+    static final int H = 315;
+    static final int T = 50;
+
+    private final int w;
+    private final int h;
+    private final boolean titled;
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pic = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final TextPaint title = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint initials = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF card = new RectF();
+    private final Rect src = new Rect();
+    private final Path clip = new Path();
+    private String shown = "";
+    private String letters = "";
+    private String url;
+    private Bitmap bmp;
+
+    PosterCard(Context c, int w, int h, boolean titled) {
+        super(c);
+        this.w = w;
+        this.h = h;
+        this.titled = titled;
+        setFocusable(titled);
+        setClickable(titled);
+        title.setTextSize(Ui.pf(26));
+        title.setTextAlign(Paint.Align.LEFT);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        initials.setTextSize(Ui.pf(w / 3f));
+        initials.setTextAlign(Paint.Align.CENTER);
+        initials.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        initials.setColor(0xFFB0B0B5);
+        setElevation(Ui.pf(2));
+        setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), Ui.px(PosterCard.this.h), Ui.pf(18));
+            }
+        });
+    }
+
+    void bind(Channel ch) {
+        String name = ch.name == null ? "" : ch.name;
+        letters = initialsOf(name);
+        shown = titled ? TextUtils.ellipsize(name, title, Ui.pf(w) - Ui.pf(4), TextUtils.TruncateAt.END).toString() : "";
+        url = ch.logo;
+        bmp = null;
+        if (!isFocused()) {
+            setScaleX(1f);
+            setScaleY(1f);
+            setTranslationZ(0f);
+        }
+        if (url != null && url.startsWith("http")) {
+            Bitmap b = Images.peek(url);
+            if (b != null) {
+                bmp = b;
+            } else {
+                Images.load(url, Ui.px(w), Ui.px(h), new Images.Got() {
+                    @Override public void got(String u, Bitmap b2) {
+                        if (u.equals(url)) {
+                            bmp = b2;
+                            invalidate();
+                        }
+                    }
+                });
+            }
+        }
+        invalidate();
+    }
+
+    private static String initialsOf(String s) {
+        StringBuilder b = new StringBuilder();
+        for (String w : s.split("[^\\p{L}\\p{N}]+")) {
+            if (w.isEmpty()) continue;
+            b.append(Character.toUpperCase(w.charAt(0)));
+            if (b.length() == 2) break;
+        }
+        return b.toString();
+    }
+
+    @Override protected void onSizeChanged(int nw, int nh, int ow, int oh) {
+        super.onSizeChanged(nw, nh, ow, oh);
+        float rad = Ui.pf(18);
+        clip.reset();
+        clip.addRoundRect(0, 0, nw, Ui.pf(h), rad, rad, Path.Direction.CW);
+    }
+
+    @Override protected void onFocusChanged(boolean gained, int direction, Rect previous) {
+        super.onFocusChanged(gained, direction, previous);
+        if (!titled) return;
+        animate().scaleX(gained ? 1.1f : 1f).scaleY(gained ? 1.1f : 1f).translationZ(gained ? Ui.pf(24) : 0f)
+                .setDuration(150).start();
+        invalidate();
+    }
+
+    @Override protected void onDraw(Canvas c) {
+        float cw = getWidth();
+        float ch = Ui.pf(h);
+        float rad = Ui.pf(18);
+        card.set(0, 0, cw, ch);
+        fill.setColor(Look.card());
+        c.drawRoundRect(card, rad, rad, fill);
+        if (bmp != null) {
+            // Fill the card and cut what overflows: posters are not all 2:3.
+            float bw = bmp.getWidth();
+            float bh = bmp.getHeight();
+            float s = Math.max(cw / bw, ch / bh);
+            int sw = Math.round(cw / s);
+            int sh = Math.round(ch / s);
+            int sx = Math.max(0, (int) ((bw - sw) / 2f));
+            int sy = Math.max(0, (int) ((bh - sh) / 2f));
+            src.set(sx, sy, Math.min((int) bw, sx + sw), Math.min((int) bh, sy + sh));
+            c.save();
+            c.clipPath(clip);
+            c.drawBitmap(bmp, src, card, pic);
+            c.restore();
+        } else {
+            c.drawText(letters, cw / 2f, ch / 2f - (initials.descent() + initials.ascent()) / 2f, initials);
+        }
+        if (titled) {
+            title.setColor(isFocused() ? Look.text() : Look.sub());
+            c.drawText(shown, 0, ch + Ui.pf(T) - Ui.pf(14), title);
+        }
+    }
+}

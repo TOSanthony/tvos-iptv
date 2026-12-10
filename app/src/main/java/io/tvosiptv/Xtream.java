@@ -8,7 +8,10 @@ import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
@@ -36,6 +39,12 @@ final class Xtream {
                 + (action == null ? "" : "&action=" + action);
     }
 
+    /** A string field, empty when it is missing or null (org.json would give "null"). */
+    private static String str(JSONObject o, String key) {
+        if (o == null || o.isNull(key)) return "";
+        return o.optString(key, "").trim();
+    }
+
     /** Throws when the server refuses the account. */
     static void check(Source s) throws IOException {
         String base = base(s.server);
@@ -50,30 +59,193 @@ final class Xtream {
         }
     }
 
+    private static Map<String, String> categories(String base, Source s, String action) throws IOException, JSONException {
+        Map<String, String> names = new HashMap<String, String>();
+        JSONArray cats = new JSONArray(Http.string(api(base, s.user, s.pass, action)));
+        for (int i = 0; i < cats.length(); i++) {
+            JSONObject c = cats.getJSONObject(i);
+            names.put(str(c, "category_id"), str(c, "category_name"));
+        }
+        return names;
+    }
+
+    private static String groupOf(Map<String, String> names, JSONObject o) {
+        String g = names.get(str(o, "category_id"));
+        return g == null || g.isEmpty() ? "Sans groupe" : g;
+    }
+
     static List<Channel> live(Source s) throws IOException {
         String base = base(s.server);
         try {
-            Map<String, String> names = new HashMap<String, String>();
-            JSONArray cats = new JSONArray(Http.string(api(base, s.user, s.pass, "get_live_categories")));
-            for (int i = 0; i < cats.length(); i++) {
-                JSONObject c = cats.getJSONObject(i);
-                names.put(c.optString("category_id"), c.optString("category_name"));
-            }
+            Map<String, String> names = categories(base, s, "get_live_categories");
             JSONArray streams = new JSONArray(Http.string(api(base, s.user, s.pass, "get_live_streams")));
             List<Channel> out = new ArrayList<Channel>(streams.length());
             String prefix = base + "/live/" + enc(s.user) + "/" + enc(s.pass) + "/";
             for (int i = 0; i < streams.length(); i++) {
                 JSONObject o = streams.getJSONObject(i);
-                String id = o.optString("stream_id");
+                String id = str(o, "stream_id");
                 if (id.isEmpty()) continue;
-                String g = names.get(o.optString("category_id"));
-                if (g == null || g.isEmpty()) g = "Sans groupe";
-                out.add(new Channel(o.optString("name"), g, o.optString("stream_icon"), prefix + id + ".m3u8",
-                        o.optString("epg_channel_id"), 0));
+                out.add(new Channel(str(o, "name"), groupOf(names, o), str(o, "stream_icon"), prefix + id + ".m3u8",
+                        str(o, "epg_channel_id"), 0));
             }
             return out;
         } catch (JSONException e) {
             throw new IOException("Réponse inattendue du serveur");
+        }
+    }
+
+    /** The movies (kind 1). The address already holds the file's extension. */
+    static List<Channel> movies(Source s) throws IOException {
+        String base = base(s.server);
+        try {
+            Map<String, String> names = categories(base, s, "get_vod_categories");
+            JSONArray streams = new JSONArray(Http.string(api(base, s.user, s.pass, "get_vod_streams")));
+            List<Channel> out = new ArrayList<Channel>(streams.length());
+            String prefix = base + "/movie/" + enc(s.user) + "/" + enc(s.pass) + "/";
+            for (int i = 0; i < streams.length(); i++) {
+                JSONObject o = streams.getJSONObject(i);
+                String id = str(o, "stream_id");
+                if (id.isEmpty()) continue;
+                String ext = str(o, "container_extension");
+                if (ext.isEmpty()) ext = "mp4";
+                out.add(new Channel(str(o, "name"), groupOf(names, o), str(o, "stream_icon"), prefix + id + "." + ext, "", 1));
+            }
+            return out;
+        } catch (JSONException e) {
+            throw new IOException("Réponse inattendue du serveur");
+        }
+    }
+
+    /** The series (kind 2). Their address is "series:" and the series' number; the episodes come when the page opens. */
+    static List<Channel> shows(Source s) throws IOException {
+        String base = base(s.server);
+        try {
+            Map<String, String> names = categories(base, s, "get_series_categories");
+            JSONArray list = new JSONArray(Http.string(api(base, s.user, s.pass, "get_series")));
+            List<Channel> out = new ArrayList<Channel>(list.length());
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.getJSONObject(i);
+                String id = str(o, "series_id");
+                if (id.isEmpty()) continue;
+                out.add(new Channel(str(o, "name"), groupOf(names, o), str(o, "cover"), "series:" + id, "", 2));
+            }
+            return out;
+        } catch (JSONException e) {
+            throw new IOException("Réponse inattendue du serveur");
+        }
+    }
+
+    /** Year, genre, length and rating, whatever the server gives, on one line. */
+    private static String meta(JSONObject info) {
+        StringBuilder b = new StringBuilder();
+        String date = str(info, "releasedate");
+        if (date.isEmpty()) date = str(info, "release_date");
+        if (date.isEmpty()) date = str(info, "releaseDate");
+        if (date.length() >= 4) add(b, date.substring(0, 4));
+        add(b, str(info, "genre"));
+        String dur = str(info, "duration");
+        if (dur.isEmpty()) dur = str(info, "episode_run_time");
+        if (!dur.isEmpty() && !dur.equals("0") && !dur.equals("00:00:00")) add(b, dur.contains(":") ? dur : dur + " min");
+        String rating = str(info, "rating");
+        if (rating.isEmpty()) rating = str(info, "rating_5based");
+        try {
+            if (!rating.isEmpty() && Double.parseDouble(rating) > 0) add(b, "★ " + rating);
+        } catch (NumberFormatException e) {
+            // Not a number: leave it out.
+        }
+        return b.toString();
+    }
+
+    private static void add(StringBuilder b, String part) {
+        if (part.isEmpty()) return;
+        if (b.length() > 0) b.append(" · ");
+        b.append(part);
+    }
+
+    private static String plotOf(JSONObject info) {
+        String p = str(info, "plot");
+        return p.isEmpty() ? str(info, "description") : p;
+    }
+
+    /** The number of a movie, from its address ".../123.mp4". */
+    static String idOf(String url) {
+        String t = url.substring(url.lastIndexOf('/') + 1);
+        int dot = t.indexOf('.');
+        return dot < 0 ? t : t.substring(0, dot);
+    }
+
+    static Detail movieInfo(Source s, String vodId) throws IOException {
+        String base = base(s.server);
+        Detail d = new Detail();
+        try {
+            JSONObject o = new JSONObject(Http.string(api(base, s.user, s.pass, "get_vod_info&vod_id=" + enc(vodId))));
+            JSONObject info = o.optJSONObject("info");
+            if (info != null) {
+                d.plot = plotOf(info);
+                d.meta = meta(info);
+            }
+        } catch (JSONException e) {
+            throw new IOException("Réponse inattendue du serveur");
+        }
+        return d;
+    }
+
+    static Detail seriesInfo(Source s, String seriesId) throws IOException {
+        String base = base(s.server);
+        Detail d = new Detail();
+        try {
+            JSONObject o = new JSONObject(Http.string(api(base, s.user, s.pass, "get_series_info&series_id=" + enc(seriesId))));
+            JSONObject info = o.optJSONObject("info");
+            if (info != null) {
+                d.plot = plotOf(info);
+                d.meta = meta(info);
+            }
+            String prefix = base + "/series/" + enc(s.user) + "/" + enc(s.pass) + "/";
+            Object eps = o.opt("episodes");
+            if (eps instanceof JSONObject) {
+                JSONObject m = (JSONObject) eps;
+                Iterator<String> it = m.keys();
+                while (it.hasNext()) {
+                    String key = it.next();
+                    readSeason(d, prefix, m.optJSONArray(key), parse(key));
+                }
+            } else if (eps instanceof JSONArray) {
+                JSONArray a = (JSONArray) eps;
+                for (int i = 0; i < a.length(); i++) readSeason(d, prefix, a.optJSONArray(i), i + 1);
+            }
+        } catch (JSONException e) {
+            throw new IOException("Réponse inattendue du serveur");
+        }
+        Collections.sort(d.episodes, new Comparator<Episode>() {
+            @Override public int compare(Episode a, Episode b) {
+                return a.season != b.season ? (a.season < b.season ? -1 : 1) : (a.number < b.number ? -1 : a.number > b.number ? 1 : 0);
+            }
+        });
+        return d;
+    }
+
+    private static int parse(String s) {
+        try {
+            return Integer.parseInt(s.trim());
+        } catch (NumberFormatException e) {
+            return 1;
+        }
+    }
+
+    private static void readSeason(Detail d, String prefix, JSONArray a, int fallbackSeason) {
+        if (a == null) return;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject e = a.optJSONObject(i);
+            if (e == null) continue;
+            String id = str(e, "id");
+            if (id.isEmpty()) continue;
+            String ext = str(e, "container_extension");
+            if (ext.isEmpty()) ext = "mp4";
+            int season = e.optInt("season", fallbackSeason);
+            if (season <= 0) season = fallbackSeason;
+            int num = e.optInt("episode_num", i + 1);
+            JSONObject info = e.optJSONObject("info");
+            d.episodes.add(new Episode(season, num, str(e, "title"), prefix + id + "." + ext, plotOf(info)));
         }
     }
 }

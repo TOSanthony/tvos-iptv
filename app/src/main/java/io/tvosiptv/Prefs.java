@@ -32,6 +32,10 @@ final class Prefs {
 
     static void setHidden(Set<String> s) { sp.edit().putStringSet("hidden", new HashSet<String>(s)).apply(); }
 
+    static long getLong(String k, long d) { return sp.getLong(k, d); }
+
+    static void putLong(String k, long v) { sp.edit().putLong(k, v).apply(); }
+
     static long updated() { return sp.getLong("updated", 0L); }
 
     static void setUpdated(long t) { sp.edit().putLong("updated", t).apply(); }
