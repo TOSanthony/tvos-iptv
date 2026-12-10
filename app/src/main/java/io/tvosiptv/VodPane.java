@@ -32,12 +32,7 @@ final class VodPane extends Pane {
     private Map<String, List<Channel>> data;
     private List<String> names = new ArrayList<String>();
     private Set<String> hiddenSeen = new java.util.HashSet<String>();
-    /** The first poster showing and where it sits: every row follows it, so the posters stay in columns. */
-    private int leadPos = 0;
-    private int leadOff = 0;
-    private boolean syncing;
     private boolean moving;
-    private final List<RecyclerView> inner = new ArrayList<RecyclerView>();
 
     VodPane(MainActivity a, int kind) {
         super(a);
@@ -86,10 +81,6 @@ final class VodPane extends Pane {
         Map<String, List<Channel>> now = kind == 1 ? Library.movies : Library.shows;
         Set<String> hid = Prefs.hidden(kind);
         if (now == data && hid.equals(hiddenSeen)) return;
-        if (now != data) {
-            leadPos = 0;
-            leadOff = 0;
-        }
         data = now;
         hiddenSeen = hid;
         names = new ArrayList<String>();
@@ -98,38 +89,20 @@ final class VodPane extends Pane {
         empty.setVisibility(names.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
-    /** A row was scrolled by the person: the others take the same place. */
-    private void follow(RecyclerView rv) {
-        LinearLayoutManager lm = (LinearLayoutManager) rv.getLayoutManager();
-        int f = lm.findFirstVisibleItemPosition();
-        if (f < 0) return;
-        View v = lm.findViewByPosition(f);
-        if (v == null) return;
-        leadPos = f;
-        leadOff = lm.getDecoratedLeft(v) - rv.getPaddingLeft();
-        syncing = true;
-        for (RecyclerView other : inner) if (other != rv) align(other);
-        syncing = false;
-    }
-
-    private void align(RecyclerView rv) {
-        boolean was = syncing;
-        syncing = true;
-        ((LinearLayoutManager) rv.getLayoutManager()).scrollToPositionWithOffset(leadPos, leadOff);
-        syncing = was;
-    }
-
     /**
-     * Up and Down go to the poster of the same column in the next row. Android's own search picks the nearest poster of
-     * a row that was just drawn again, and that one is not always in the same column: the rows seemed to shift.
+     * Up and Down go to the poster of the same column in the next row, drawn at the same place on the screen. Rows
+     * don't all have the same number of posters: in a shorter one, the last poster takes it. Android's own search
+     * picks the nearest poster of a row that was just drawn again, and that made the rows seem to shift.
      */
-    private void focusAt(final int row, final int col) {
+    private void focusAt(final int row, final int col, final int offset) {
         moving = true;
         rows.postDelayed(new Runnable() {
             @Override public void run() {
                 moving = false;
             }
         }, 600);
+        List<Channel> l = data.get(names.get(row));
+        final int target = Math.max(0, Math.min(col, (l == null ? 1 : l.size()) - 1));
         ((LinearLayoutManager) rows.getLayoutManager()).scrollToPositionWithOffset(row, 0);
         afterLayout(rows, new Runnable() {
             @Override public void run() {
@@ -139,10 +112,10 @@ final class VodPane extends Pane {
                     return;
                 }
                 final RecyclerView r = ((RowsAdapter.VH) vh).row;
-                align(r);
+                ((LinearLayoutManager) r.getLayoutManager()).scrollToPositionWithOffset(target, offset);
                 afterLayout(r, new Runnable() {
                     @Override public void run() {
-                        RecyclerView.ViewHolder pv = r.findViewHolderForAdapterPosition(col);
+                        RecyclerView.ViewHolder pv = r.findViewHolderForAdapterPosition(target);
                         if (pv != null) pv.itemView.requestFocus();
                         else r.requestFocus();
                         moving = false;
@@ -211,17 +184,7 @@ final class VodPane extends Pane {
             PostersAdapter pa = new PostersAdapter();
             row.setAdapter(pa);
             col.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            row.addOnScrollListener(new RecyclerView.OnScrollListener() {
-                @Override public void onScrolled(RecyclerView rv, int dx, int dy) {
-                    if (dx != 0 && !syncing) follow(rv);
-                }
-            });
-            inner.add(row);
             return new VH(col, head, pa, row);
-        }
-
-        @Override public void onViewAttachedToWindow(VH h) {
-            align(h.row);
         }
 
         @Override public void onBindViewHolder(VH h, int pos) {
@@ -231,7 +194,6 @@ final class VodPane extends Pane {
             h.head.setText(name);
             h.posters.rowPos = pos;
             h.posters.setItems(list);
-            align(h.row);
         }
 
         @Override public int getItemCount() {
@@ -272,7 +234,11 @@ final class VodPane extends Pane {
                     int col = h.getBindingAdapterPosition();
                     int to = rowPos + (code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1);
                     if (col == RecyclerView.NO_POSITION || to < 0 || to >= names.size()) return false;
-                    if (e.getAction() == KeyEvent.ACTION_DOWN && !moving) focusAt(to, col);
+                    if (e.getAction() == KeyEvent.ACTION_DOWN && !moving) {
+                        RecyclerView rv = (RecyclerView) v.getParent();
+                        int off = ((LinearLayoutManager) rv.getLayoutManager()).getDecoratedLeft(v) - rv.getPaddingLeft();
+                        focusAt(to, col, off);
+                    }
                     return true;
                 }
             });
