@@ -59,10 +59,26 @@ jobs:
             echo "::warning::No release key (secrets missing): the APK is signed with a debug key. Run tools/make-release-key.sh."
             echo "signed=no" >> "$GITHUB_OUTPUT"
           fi
+      - name: Release certificate
+        # Updates accepts only APKs signed with this key: its SHA-256 goes where the app compares it.
+        if: steps.key.outputs.signed == 'yes'
+        run: |
+          CERT="$(keytool -exportcert -keystore "$RELEASE_KEYSTORE" -storepass "$RELEASE_KEYSTORE_PASS" -alias release | sha256sum | cut -d' ' -f1)"
+          [ ${#CERT} -eq 64 ] || { echo "::error::Couldn't read the key's certificate"; exit 1; }
+          F=app/src/main/java/io/tvosiptv/Updates.java
+          sed -i "s/RELEASE_CERT = \"[0-9a-f]*\"/RELEASE_CERT = \"$CERT\"/" "$F"
+          grep -q "RELEASE_CERT = \"$CERT\"" "$F"
+          echo "CERT=$CERT" >> "$GITHUB_ENV"
       - name: Build
         run: gradle --no-daemon assembleRelease
       - name: Name the APK
         run: cp app/build/outputs/apk/release/app-release.apk TvosIPTV.apk
+      - name: Check the signature
+        if: steps.key.outputs.signed == 'yes'
+        run: |
+          APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)"
+          "$APKSIGNER" verify --print-certs TvosIPTV.apk | tee "$RUNNER_TEMP/certs.txt"
+          grep -qi "$CERT" "$RUNNER_TEMP/certs.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: TvosIPTV

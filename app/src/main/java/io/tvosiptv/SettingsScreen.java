@@ -21,12 +21,12 @@ import java.util.List;
 import java.util.Set;
 
 /** The Settings tab, in tvOS's way: a list of lines, and a list of groups to show or hide. */
-final class SettingsScreen extends Pane {
+final class SettingsScreen extends Pane implements Updates.Listener {
     private static final String[] THEMES = {"Auto", "Clair", "Sombre"};
 
     private final MainActivity act;
     private final LinearLayout menu;
-    private final RowView theme, format, groupsRow, update, change;
+    private final RowView theme, format, groupsRow, update, appUpdate, change;
     private final LinearLayout groupsBox;
     private final RecyclerView groupsList;
     private List<String> groupNames = new ArrayList<String>();
@@ -43,12 +43,14 @@ final class SettingsScreen extends Pane {
         format = row("Format des chaînes (Xtream)", "");
         groupsRow = row("Groupes affichés", "");
         update = row("Mettre à jour la liste", "");
+        appUpdate = row("Mise à jour de l'application", "");
         change = row("Changer de playlist", "");
         menu.addView(title("Réglages"));
         menu.addView(theme, rowParams());
         menu.addView(format, rowParams());
         menu.addView(groupsRow, rowParams());
         menu.addView(update, rowParams());
+        menu.addView(appUpdate, rowParams());
         menu.addView(change, rowParams());
         LayoutParams mp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
         mp.topMargin = Ui.px(10);
@@ -97,6 +99,11 @@ final class SettingsScreen extends Pane {
                 runUpdate();
             }
         });
+        appUpdate.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Updates.onOk(act);
+            }
+        });
         change.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 act.showLogin();
@@ -128,7 +135,23 @@ final class SettingsScreen extends Pane {
         return p;
     }
 
+    @Override public void updateChanged() {
+        refreshValues();
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        Updates.listener = this;
+        refreshValues();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (Updates.listener == this) Updates.listener = null;
+    }
+
     private void refreshValues() {
+        appUpdate.set("Mise à jour de l'application", Updates.summary());
         theme.set("Thème", THEMES[Prefs.themeMode()]);
         boolean xt = Source.XTREAM.equals(Prefs.get("type", ""));
         format.set("Format des chaînes (Xtream)", xt ? ("ts".equals(Prefs.get("ext", "m3u8")) ? "TS" : "M3U8 (HLS)") : "Sans objet");

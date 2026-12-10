@@ -21,11 +21,17 @@ public class MainActivity extends Activity {
         Ui.init(this);
         Look.apply(this);
         Library.load(this);
+        Updates.init(this);
         root = new FrameLayout(this);
         root.setClipChildren(false);
         setContentView(root);
         if (Prefs.hasSource()) showHome(0);
         else showLogin();
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        Updates.autoCheck(this);
     }
 
     void showHome(int tab) {
