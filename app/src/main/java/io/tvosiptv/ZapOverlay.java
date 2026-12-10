@@ -43,6 +43,8 @@ final class ZapOverlay extends View {
     private long posMs;
     private long durMs;
     private String[] caption = NONE;
+    private boolean volOn;
+    private float volVal;
 
     private boolean popup;
     private String pTitle = "";
@@ -133,6 +135,18 @@ final class ZapOverlay extends View {
         invalidate();
     }
 
+    /** The app's own volume: a small bar at the top right. */
+    void showVolume(float v) {
+        volOn = true;
+        volVal = v;
+        invalidate();
+    }
+
+    void hideVolume() {
+        volOn = false;
+        invalidate();
+    }
+
     void showBanner(boolean on) {
         banner = on;
         invalidate();
@@ -166,6 +180,7 @@ final class ZapOverlay extends View {
             else drawCard(c, w, h);
         }
         if (popup && tv) drawPopup(c, w);
+        if (volOn) drawVolume(c, w);
         if (center != null) {
             tx.setTextAlign(Paint.Align.CENTER);
             tx.setTextSize(Ui.pf(40));
@@ -325,6 +340,28 @@ final class ZapOverlay extends View {
                 c.restore();
             }
         }
+    }
+
+    private void drawVolume(Canvas c, float w) {
+        float right = w - Ui.pf(80);
+        r.set(right - Ui.pf(430), Ui.pf(70), right, Ui.pf(150));
+        bg.setColor(0xCC1C1C1E);
+        c.drawRoundRect(r, Ui.pf(40), Ui.pf(40), bg);
+        float cy = (r.top + r.bottom) / 2f;
+        c.save();
+        c.translate(r.left + Ui.pf(56), cy);
+        c.scale(Ui.k * 1.2f, Ui.k * 1.2f);
+        bg.setColor(0xFFFFFFFF);
+        c.drawPath(speaker, bg);
+        c.restore();
+        float x0 = r.left + Ui.pf(110);
+        float x1 = r.right - Ui.pf(40);
+        bar.set(x0, cy - Ui.pf(6), x1, cy + Ui.pf(6));
+        bg.setColor(0x55FFFFFF);
+        c.drawRoundRect(bar, Ui.pf(6), Ui.pf(6), bg);
+        bar.set(x0, cy - Ui.pf(6), x0 + (x1 - x0) * Math.max(0f, Math.min(1f, volVal)), cy + Ui.pf(6));
+        bg.setColor(0xFFFFFFFF);
+        c.drawRoundRect(bar, Ui.pf(6), Ui.pf(6), bg);
     }
 
     private void drawCaption(Canvas c, float w, float h, boolean controlsUp) {
