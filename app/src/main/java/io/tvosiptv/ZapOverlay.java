@@ -282,18 +282,22 @@ final class ZapOverlay extends View {
         float bottom = y(815);
         float top = bottom - Ui.pf(76 + 74 * shown + 22);
         r.set(right - pw, top, right, bottom);
-        bg.setColor(0xF0E4E7E1);
+        // The dock's glass, as the theme has it: light and milky, or dark.
+        boolean dark = Look.dark;
+        int ink = dark ? 0xFFFFFFFF : 0xFF1C1C1E;
+        int soft = dark ? 0xFFAEAEB2 : 0xFF48484A;
+        bg.setColor(dark ? 0xE6323235 : 0xF0E4E7E1);
         c.drawRoundRect(r, Ui.pf(40), Ui.pf(40), bg);
         float x0 = right - pw + Ui.pf(26);
         float x1 = right - Ui.pf(26);
         tx.setStyle(Paint.Style.FILL);
         tx.setTextSize(Ui.pf(34));
-        tx.setColor(0xFF1C1C1E);
+        tx.setColor(ink);
         tx.setTextAlign(Paint.Align.LEFT);
         c.drawText(pTitle, x0, top + Ui.pf(52), tx);
         tx.setTextAlign(Paint.Align.RIGHT);
         tx.setTextSize(Ui.pf(30));
-        tx.setColor(0xFF48484A);
+        tx.setColor(soft);
         c.drawText(TextUtils.ellipsize(pRight, tx, Ui.pf(230), TextUtils.TruncateAt.END).toString(), x1, top + Ui.pf(52), tx);
         for (int k = 0; k < shown; k++) {
             int i = first + k;
@@ -306,14 +310,16 @@ final class ZapOverlay extends View {
             }
             tx.setTextAlign(Paint.Align.LEFT);
             tx.setTextSize(Ui.pf(34));
-            tx.setColor(0xFF1C1C1E);
+            // The line with the focus is white in both themes, so its text is dark.
+            int rowInk = on ? 0xFF1C1C1E : ink;
+            tx.setColor(rowInk);
             String label = TextUtils.ellipsize(pItems[i], tx, pw - Ui.pf(120), TextUtils.TruncateAt.END).toString();
             c.drawText(label, on ? x0 - Ui.pf(4) : x0, rowTop + Ui.pf(48), tx);
             if (pChecked[i]) {
                 c.save();
                 c.translate(x1 - Ui.pf(34), rowTop + Ui.pf(38));
                 c.scale(Ui.k, Ui.k);
-                line.setColor(0xFF1C1C1E);
+                line.setColor(rowInk);
                 line.setStrokeWidth(5f);
                 c.drawPath(tick, line);
                 c.restore();

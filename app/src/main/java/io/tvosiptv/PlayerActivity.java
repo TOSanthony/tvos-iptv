@@ -99,6 +99,7 @@ public class PlayerActivity extends Activity {
         super.onCreate(b);
         Prefs.init(this);
         Ui.init(this);
+        Look.apply(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // The volume keys must act on the media volume, not on whatever stream Android would guess.
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
