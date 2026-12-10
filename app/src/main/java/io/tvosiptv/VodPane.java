@@ -28,6 +28,11 @@ final class VodPane extends Pane {
     private final TextView empty;
     private Map<String, List<Channel>> data;
     private List<String> names = new ArrayList<String>();
+    /** The first poster showing and where it sits: every row follows it, so the posters stay in columns. */
+    private int leadPos = 0;
+    private int leadOff = 0;
+    private boolean syncing;
+    private final List<RecyclerView> inner = new ArrayList<RecyclerView>();
 
     VodPane(MainActivity a, int kind) {
         super(a);
@@ -76,9 +81,32 @@ final class VodPane extends Pane {
         Map<String, List<Channel>> now = kind == 1 ? Library.movies : Library.shows;
         if (now == data) return;
         data = now;
+        leadPos = 0;
+        leadOff = 0;
         names = new ArrayList<String>(now.keySet());
         rows.getAdapter().notifyDataSetChanged();
         empty.setVisibility(names.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    /** A row was scrolled by the person: the others take the same place. */
+    private void follow(RecyclerView rv) {
+        LinearLayoutManager lm = (LinearLayoutManager) rv.getLayoutManager();
+        int f = lm.findFirstVisibleItemPosition();
+        if (f < 0) return;
+        View v = lm.findViewByPosition(f);
+        if (v == null) return;
+        leadPos = f;
+        leadOff = lm.getDecoratedLeft(v) - rv.getPaddingLeft();
+        syncing = true;
+        for (RecyclerView other : inner) if (other != rv) align(other);
+        syncing = false;
+    }
+
+    private void align(RecyclerView rv) {
+        boolean was = syncing;
+        syncing = true;
+        ((LinearLayoutManager) rv.getLayoutManager()).scrollToPositionWithOffset(leadPos, leadOff);
+        syncing = was;
     }
 
     private void open(Channel ch) {
@@ -90,11 +118,13 @@ final class VodPane extends Pane {
         final class VH extends RecyclerView.ViewHolder {
             final TextView head;
             final PostersAdapter posters;
+            final RecyclerView row;
 
-            VH(LinearLayout v, TextView head, PostersAdapter posters) {
+            VH(LinearLayout v, TextView head, PostersAdapter posters, RecyclerView row) {
                 super(v);
                 this.head = head;
                 this.posters = posters;
+                this.row = row;
             }
         }
 
@@ -128,7 +158,17 @@ final class VodPane extends Pane {
             PostersAdapter pa = new PostersAdapter();
             row.setAdapter(pa);
             col.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            return new VH(col, head, pa);
+            row.addOnScrollListener(new RecyclerView.OnScrollListener() {
+                @Override public void onScrolled(RecyclerView rv, int dx, int dy) {
+                    if (dx != 0 && !syncing) follow(rv);
+                }
+            });
+            inner.add(row);
+            return new VH(col, head, pa, row);
+        }
+
+        @Override public void onViewAttachedToWindow(VH h) {
+            align(h.row);
         }
 
         @Override public void onBindViewHolder(VH h, int pos) {
@@ -137,6 +177,7 @@ final class VodPane extends Pane {
             if (list == null) list = new ArrayList<Channel>();
             h.head.setText(name);
             h.posters.setItems(list);
+            align(h.row);
         }
 
         @Override public int getItemCount() {
