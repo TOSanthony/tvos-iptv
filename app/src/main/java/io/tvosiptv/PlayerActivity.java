@@ -282,19 +282,6 @@ public class PlayerActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         if (root == null) return super.dispatchKeyEvent(e);
         int code = e.getKeyCode();
-        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE) {
-            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-            // A TV whose volume is fixed (a sound bar on HDMI) is left to the system.
-            if (am != null && !am.isVolumeFixed()) {
-                if (e.getAction() == KeyEvent.ACTION_DOWN) {
-                    am.adjustStreamVolume(AudioManager.STREAM_MUSIC,
-                            code == KeyEvent.KEYCODE_VOLUME_UP ? AudioManager.ADJUST_RAISE
-                                    : code == KeyEvent.KEYCODE_VOLUME_DOWN ? AudioManager.ADJUST_LOWER
-                                    : AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI);
-                }
-                return true;
-            }
-        }
         boolean ours = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
                 || code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_CHANNEL_DOWN
                 || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
