@@ -57,7 +57,8 @@ final class LiveScreen extends Pane {
         grid = new RecyclerView(a);
         grid.setLayoutManager(new GridLayoutManager(a, COLUMNS));
         grid.setClipToPadding(false);
-        grid.setClipChildren(false);
+        // Clipped to its own bounds: scrolled up, the cards must not slide over the chips and the tabs.
+        grid.setClipChildren(true);
         grid.setItemAnimator(null);
         grid.setFocusable(false);
         int side = Ui.px(90 - 24);

@@ -15,6 +15,8 @@ final class PillView extends View {
     }
 
     FocusListener focusListener;
+    /** The focused pill grows a little, except in the tab bar. */
+    boolean zoom = true;
 
     private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tx = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -62,7 +64,7 @@ final class PillView extends View {
 
     @Override protected void onFocusChanged(boolean gained, int direction, Rect previous) {
         super.onFocusChanged(gained, direction, previous);
-        animate().scaleX(gained ? 1.06f : 1f).scaleY(gained ? 1.06f : 1f).setDuration(120).start();
+        if (zoom) animate().scaleX(gained ? 1.06f : 1f).scaleY(gained ? 1.06f : 1f).setDuration(120).start();
         invalidate();
         if (gained && focusListener != null) focusListener.focused(this);
     }

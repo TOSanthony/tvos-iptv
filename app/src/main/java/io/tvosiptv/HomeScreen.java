@@ -1,16 +1,13 @@
 package io.tvosiptv;
 
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
-/** The home screen: the logo, the tab capsule at the top, and the tab's pane below. */
+/** The home screen: the tab capsule at the top, and the tab's pane below. */
 final class HomeScreen extends FrameLayout implements MainActivity.Back {
     private static final String[] NAMES = {"TV", "Films", "Séries", "Réglages"};
 
@@ -26,17 +23,6 @@ final class HomeScreen extends FrameLayout implements MainActivity.Back {
         act = a;
         setClipChildren(false);
 
-        TextView logo = new TextView(a);
-        logo.setText("IPTV");
-        logo.setTextColor(Look.text());
-        logo.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(48));
-        logo.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
-        LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP | Gravity.LEFT);
-        lp.leftMargin = Ui.px(90);
-        lp.topMargin = Ui.px(38);
-        addView(logo, lp);
-
         bar = new LinearLayout(a);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setClipChildren(false);
@@ -50,6 +36,7 @@ final class HomeScreen extends FrameLayout implements MainActivity.Back {
             final int idx = i;
             PillView p = new PillView(a, NAMES[i], 29);
             p.setId(View.generateViewId());
+            p.zoom = false;
             p.focusListener = new PillView.FocusListener() {
                 @Override public void focused(PillView v) {
                     show(idx);

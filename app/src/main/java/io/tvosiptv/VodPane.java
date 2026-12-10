@@ -37,7 +37,9 @@ final class VodPane extends Pane {
         rows = new RecyclerView(a);
         rows.setLayoutManager(new LinearLayoutManager(a));
         rows.setClipToPadding(false);
-        rows.setClipChildren(false);
+        rows.setClipChildren(true);
+        // Rows scrolled out of sight stay as they were (their place, their focus) instead of being filled again.
+        rows.setItemViewCacheSize(8);
         rows.setItemAnimator(null);
         rows.setFocusable(false);
         rows.setPadding(0, Ui.px(10), 0, Ui.px(60));
@@ -145,6 +147,7 @@ final class VodPane extends Pane {
         private List<Channel> items = new ArrayList<Channel>();
 
         void setItems(List<Channel> list) {
+            if (items == list) return;
             items = list;
             notifyDataSetChanged();
         }
