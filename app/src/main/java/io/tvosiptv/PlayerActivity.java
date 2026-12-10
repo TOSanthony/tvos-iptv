@@ -16,6 +16,9 @@ import android.widget.FrameLayout;
 
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
+import androidx.media3.common.audio.AudioProcessor;
+import androidx.media3.common.audio.ChannelMixingAudioProcessor;
+import androidx.media3.common.audio.ChannelMixingMatrix;
 import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
@@ -151,7 +154,18 @@ public class PlayerActivity extends Activity {
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams);
                 // Unless the person asked for it: a Dolby or DTS track sent as it is (passthrough) skips the box's volume,
                 // as many movie files (MKV) carry one. Decoded, the volume keys work.
-                if (!"1".equals(Prefs.get("pass", "0"))) b.setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES);
+                if (!"1".equals(Prefs.get("pass", "0"))) {
+                    b.setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES);
+                    // 5.1 and 7.1 sound goes out in stereo: sent as it is, a TV on HDMI took it for a bitstream and
+                    // gave the volume keys no hold on it (a 6-channel AC3 film, where a 2-channel AAC one worked).
+                    ChannelMixingAudioProcessor mix = new ChannelMixingAudioProcessor();
+                    // Rows are the input channels (FL FR FC LFE BL BR [SL SR]), columns the output ones (L R).
+                    mix.putChannelMixingMatrix(new ChannelMixingMatrix(6, 2, new float[] {
+                            0.65f, 0f, 0f, 0.65f, 0.46f, 0.46f, 0f, 0f, 0.4f, 0f, 0f, 0.4f}));
+                    mix.putChannelMixingMatrix(new ChannelMixingMatrix(8, 2, new float[] {
+                            0.65f, 0f, 0f, 0.65f, 0.46f, 0.46f, 0f, 0f, 0.28f, 0f, 0f, 0.28f, 0.4f, 0f, 0f, 0.4f}));
+                    b.setAudioProcessors(new AudioProcessor[] {mix});
+                }
                 return b.build();
             }
         }.setEnableDecoderFallback(true);
