@@ -70,6 +70,20 @@ final class HomeScreen extends FrameLayout implements MainActivity.Back {
         });
     }
 
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        Library.changed = new Runnable() {
+            @Override public void run() {
+                if (tab >= 0 && panes[tab] != null) panes[tab].onShow();
+            }
+        };
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        Library.changed = null;
+    }
+
     private Pane pane(int i) {
         if (panes[i] == null) {
             if (i == 0) panes[i] = new LiveScreen(act);

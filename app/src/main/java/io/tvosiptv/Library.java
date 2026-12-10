@@ -43,6 +43,13 @@ final class Library {
     /** The episodes of a series made from an M3U list, by the series' key ("mseries:" address). */
     static volatile Map<String, List<Episode>> episodes = new HashMap<String, List<Episode>>();
 
+    /** Every group name of TV, Films, Séries, hidden or not: the lists in Réglages show them all. */
+    private static volatile List<String> names0 = new ArrayList<String>();
+    private static volatile List<String> names1 = new ArrayList<String>();
+    private static volatile List<String> names2 = new ArrayList<String>();
+    /** Called on the UI thread when the lists were rebuilt (a group hidden or shown). */
+    static volatile Runnable changed;
+
     /** The movie or series whose page is open. */
     static Channel detail;
 
@@ -118,16 +125,31 @@ final class Library {
         LinkedHashMap<String, List<Channel>> mv = new LinkedHashMap<String, List<Channel>>();
         LinkedHashMap<String, List<Channel>> sh = new LinkedHashMap<String, List<Channel>>();
         HashMap<String, List<Episode>> eps = new HashMap<String, List<Episode>>();
+        // A group the person hides is ignored here: its channels are not kept, so its pictures are never asked for.
+        Set<String> h0 = Prefs.hidden(0);
+        Set<String> h1 = Prefs.hidden(1);
+        Set<String> h2 = Prefs.hidden(2);
+        java.util.LinkedHashSet<String> n0 = new java.util.LinkedHashSet<String>();
+        java.util.LinkedHashSet<String> n1 = new java.util.LinkedHashSet<String>();
+        java.util.LinkedHashSet<String> n2 = new java.util.LinkedHashSet<String>();
         int n = 0;
         for (Channel ch : all) {
             if (ch.kind == 0) {
+                n0.add(ch.group);
+                if (h0.contains(ch.group)) continue;
                 add(g, ch);
                 n++;
             } else if (ch.kind == 1) {
+                n1.add(ch.group);
+                if (h1.contains(ch.group)) continue;
                 add(mv, ch);
-            } else if (ch.url.startsWith("series:")) {
-                add(sh, ch);
             } else {
+                n2.add(ch.group);
+                if (h2.contains(ch.group)) continue;
+                if (ch.url.startsWith("series:")) {
+                    add(sh, ch);
+                    continue;
+                }
                 // An M3U list gives every episode as its own entry: gather them by series.
                 String series = ch.name == null ? "" : ch.name.trim();
                 int season = 1;
@@ -150,6 +172,9 @@ final class Library {
                 l.add(new Episode(season, num, title, ch.url, ""));
             }
         }
+        names0 = new ArrayList<String>(n0);
+        names1 = new ArrayList<String>(n1);
+        names2 = new ArrayList<String>(n2);
         for (List<Episode> l : eps.values()) {
             Collections.sort(l, new Comparator<Episode>() {
                 @Override public int compare(Episode a, Episode b) {
@@ -164,6 +189,22 @@ final class Library {
         episodes = eps;
     }
 
+    /** Builds the lists again from the saved playlist (after a group was hidden or shown), off the UI thread. */
+    static void reapply(Context ctx) {
+        final Context app = ctx.getApplicationContext();
+        IO.execute(new Runnable() {
+            @Override public void run() {
+                load(app);
+                MAIN.post(new Runnable() {
+                    @Override public void run() {
+                        Runnable r = changed;
+                        if (r != null) r.run();
+                    }
+                });
+            }
+        });
+    }
+
     /** Work that must not wait behind a playlist download: a page's details. */
     static void background(Runnable r) {
         FETCH.execute(r);
@@ -175,8 +216,7 @@ final class Library {
 
     /** The groups of TV (0), Films (1) or Séries (2), hidden or not. */
     static List<String> groupNames(int kind) {
-        Map<String, List<Channel>> m = kind == 0 ? live : kind == 1 ? movies : shows;
-        return new ArrayList<String>(m.keySet());
+        return new ArrayList<String>(kind == 0 ? names0 : kind == 1 ? names1 : names2);
     }
 
     /** All live groups, hidden or not. */

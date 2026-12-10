@@ -34,6 +34,8 @@ final class SettingsScreen extends Pane implements Updates.Listener {
     /** -1: the choice between TV, Films and Séries; else the kind whose groups are listed. */
     private int groupKind = -1;
     private TextView groupsTitle;
+    /** A group was hidden or shown: the lists are rebuilt when the person leaves the groups. */
+    private boolean dirty;
     private boolean updating;
 
     SettingsScreen(MainActivity a) {
@@ -150,8 +152,15 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         refreshValues();
     }
 
+    private void applyHidden() {
+        if (!dirty) return;
+        dirty = false;
+        Library.reapply(act);
+    }
+
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        applyHidden();
         if (Updates.listener == this) Updates.listener = null;
     }
 
@@ -215,6 +224,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
 
     @Override boolean onBack() {
         if (groupsBox.getVisibility() == View.VISIBLE) {
+            applyHidden();
             if (groupKind >= 0) {
                 groupKind = -1;
                 showGroupList();
@@ -267,6 +277,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
                 h.row.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         Prefs.setHidden(kind, new HashSet<String>());
+                        dirty = true;
                         notifyDataSetChanged();
                     }
                 });
@@ -279,6 +290,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
                     Set<String> hidden = Prefs.hidden(kind);
                     if (!hidden.remove(name)) hidden.add(name);
                     Prefs.setHidden(kind, hidden);
+                    dirty = true;
                     h.row.set(name, hidden.contains(name) ? "" : "✓");
                 }
             });

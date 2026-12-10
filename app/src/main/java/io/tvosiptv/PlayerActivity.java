@@ -12,16 +12,25 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 
+import androidx.media3.common.C;
+import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.TrackGroup;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
+import androidx.media3.common.text.Cue;
+import androidx.media3.common.text.CueGroup;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Plays a live channel, a movie or an episode. Live: Up and Down go to the previous and next channel of the list it was
@@ -29,6 +38,29 @@ import java.util.List;
  * next episode.
  */
 public class PlayerActivity extends Activity {
+    /** The round buttons over the video: 0 audio track, 1 subtitles. */
+    static final int BUTTONS = 2;
+
+    /** One line of a button's popup. group is null for "Désactivés". */
+    private static final class Opt {
+        final String label;
+        final TrackGroup group;
+        final int index;
+        boolean on;
+
+        Opt(String label, TrackGroup group, int index, boolean on) {
+            this.label = label;
+            this.group = group;
+            this.index = index;
+            this.on = on;
+        }
+    }
+
+    /** 0 playing; 1 a round button has the focus; 2 its popup is open. */
+    private int mode;
+    private int btn;
+    private int sel;
+    private final List<Opt> opts = new ArrayList<Opt>();
     private FrameLayout root;
     private SurfaceView surface;
     private ZapOverlay overlay;
@@ -44,6 +76,7 @@ public class PlayerActivity extends Activity {
     private final Runnable hideBanner = new Runnable() {
         @Override public void run() {
             // Paused, the banner stays: it is what shows where you are.
+            if (mode != 0) return;
             if (vod && player != null && !player.getPlayWhenReady()) return;
             overlay.showBanner(false);
         }
@@ -118,6 +151,16 @@ public class PlayerActivity extends Activity {
                 }
             }
 
+            @Override public void onCues(CueGroup cues) {
+                StringBuilder b = new StringBuilder();
+                for (Cue q : cues.cues) {
+                    if (q.text == null) continue;
+                    if (b.length() > 0) b.append('\n');
+                    b.append(q.text.toString().trim());
+                }
+                overlay.setCaption(b.toString());
+            }
+
             @Override public void onPlayerError(PlaybackException e) {
                 failed = true;
                 overlay.setCenter(vod ? "Cette vidéo ne répond pas. OK pour réessayer." : "Cette chaîne ne répond pas. OK pour réessayer.");
@@ -166,6 +209,8 @@ public class PlayerActivity extends Activity {
         Channel c = list.get(i);
         vod = c.kind != 0;
         overlay.setVod(vod);
+        overlay.setCaption("");
+        closeControls(false);
         overlay.set(c.name, c.group, vod && list.size() == 1 ? "" : (i + 1) + " / " + list.size());
         overlay.setCenter(null);
         flashBanner();
@@ -220,6 +265,13 @@ public class PlayerActivity extends Activity {
                 || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || code == KeyEvent.KEYCODE_MEDIA_PLAY
                 || code == KeyEvent.KEYCODE_MEDIA_PAUSE || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
                 || code == KeyEvent.KEYCODE_MEDIA_REWIND;
+        boolean pad = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
+                || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+        if ((mode != 0 && pad) || code == KeyEvent.KEYCODE_MENU) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) controlsKey(code);
+            return true;
+        }
         if (!ours) return super.dispatchKeyEvent(e);
         if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
         if (vod) return vodKey(code, e.getRepeatCount() > 0);
@@ -251,6 +303,8 @@ public class PlayerActivity extends Activity {
             seek(repeat ? 30000L : 10000L);
         } else if (repeat) {
             return true;
+        } else if (code == KeyEvent.KEYCODE_DPAD_UP) {
+            openControls();
         } else if (failed && ok) {
             play(pos);
         } else if (ok || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
@@ -266,5 +320,126 @@ public class PlayerActivity extends Activity {
             flashBanner();
         }
         return true;
+    }
+
+    // ---- The round buttons and their popup ----
+
+    private void openControls() {
+        if (player == null) return;
+        mode = 1;
+        btn = 0;
+        handler.removeCallbacks(hideBanner);
+        overlay.showBanner(true);
+        overlay.setControls(true, btn);
+    }
+
+    private void closeControls(boolean flash) {
+        mode = 0;
+        overlay.hidePopup();
+        overlay.setControls(false, -1);
+        if (flash) flashBanner();
+    }
+
+    @Override public void onBackPressed() {
+        if (mode == 2) {
+            mode = 1;
+            overlay.hidePopup();
+        } else if (mode == 1) {
+            closeControls(true);
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    private void controlsKey(int code) {
+        if (code == KeyEvent.KEYCODE_MENU) {
+            if (mode == 0) openControls();
+            else closeControls(true);
+            return;
+        }
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+        if (mode == 1) {
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT) btn = Math.max(0, btn - 1);
+            else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) btn = Math.min(BUTTONS - 1, btn + 1);
+            else if (code == KeyEvent.KEYCODE_DPAD_DOWN) closeControls(true);
+            else if (ok) openPopup(btn);
+            if (mode == 1) overlay.setControls(true, btn);
+        } else if (mode == 2) {
+            if (code == KeyEvent.KEYCODE_DPAD_UP) sel = Math.max(0, sel - 1);
+            else if (code == KeyEvent.KEYCODE_DPAD_DOWN) sel = Math.min(opts.size() - 1, sel + 1);
+            else if (ok) choose(sel);
+            if (mode == 2) overlay.setSelected(sel);
+        }
+    }
+
+    private static String nameOf(Format f, int n, boolean audio) {
+        String s;
+        if (f.label != null && !f.label.isEmpty()) {
+            s = f.label;
+        } else if (f.language != null && !f.language.isEmpty() && !f.language.equals("und")) {
+            s = Locale.forLanguageTag(f.language).getDisplayLanguage(Locale.FRENCH);
+            if (s.isEmpty()) s = f.language;
+            s = s.substring(0, 1).toUpperCase(Locale.FRENCH) + s.substring(1);
+        } else {
+            s = (audio ? "Piste " : "Sous-titres ") + n;
+        }
+        if (audio && f.channelCount > 2) s += " " + (f.channelCount - 1) + ".1";
+        return s;
+    }
+
+    private void openPopup(int which) {
+        if (player == null) return;
+        boolean audio = which == 0;
+        int type = audio ? C.TRACK_TYPE_AUDIO : C.TRACK_TYPE_TEXT;
+        opts.clear();
+        if (!audio) opts.add(new Opt("Désactivés", null, 0, false));
+        boolean any = false;
+        int n = 0;
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.getType() != type) continue;
+            for (int i = 0; i < g.length; i++) {
+                if (!g.isTrackSupported(i)) continue;
+                n++;
+                boolean on = g.isTrackSelected(i);
+                any |= on;
+                opts.add(new Opt(nameOf(g.getTrackFormat(i), n, audio), g.getMediaTrackGroup(), i, on));
+            }
+        }
+        if (!audio) opts.get(0).on = !any;
+        if (opts.isEmpty()) opts.add(new Opt("Aucune piste", null, 0, true));
+        String[] labels = new String[opts.size()];
+        boolean[] checked = new boolean[opts.size()];
+        sel = 0;
+        String right = "";
+        for (int i = 0; i < labels.length; i++) {
+            labels[i] = opts.get(i).label;
+            checked[i] = opts.get(i).on;
+            if (checked[i]) {
+                sel = i;
+                right = labels[i];
+            }
+        }
+        mode = 2;
+        overlay.showPopup(audio ? "Audio" : "Sous-titres", right, labels, checked, sel);
+    }
+
+    private void choose(int i) {
+        Opt o = opts.get(i);
+        boolean audio = btn == 0;
+        if (player != null && (o.group != null || (!audio && o.label.equals("Désactivés")))) {
+            TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon();
+            if (audio) {
+                b.setOverrideForType(new TrackSelectionOverride(o.group, o.index));
+            } else if (o.group == null) {
+                b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
+                overlay.setCaption("");
+            } else {
+                b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
+                b.setOverrideForType(new TrackSelectionOverride(o.group, o.index));
+            }
+            player.setTrackSelectionParameters(b.build());
+        }
+        mode = 1;
+        overlay.hidePopup();
     }
 }

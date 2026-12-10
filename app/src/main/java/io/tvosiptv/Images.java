@@ -10,9 +10,11 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
-/** Channel logos: downloaded off the UI thread, kept in memory, one try each. */
+/** Logos and posters: downloaded off the UI thread, kept in memory, one try each. */
 final class Images {
     interface Got {
         void got(String url, Bitmap b);
@@ -23,7 +25,16 @@ final class Images {
                 @Override protected int sizeOf(String key, Bitmap b) { return b.getByteCount(); }
             };
     private static final Set<String> BAD = Collections.synchronizedSet(new HashSet<String>());
-    private static final ExecutorService POOL = Executors.newFixedThreadPool(3);
+    /**
+     * Six downloads at once, and the newest request first: what was asked last is what's on screen, so a fast scroll
+     * doesn't wait for the pictures it already left behind.
+     */
+    private static final ExecutorService POOL = new ThreadPoolExecutor(6, 6, 30, TimeUnit.SECONDS,
+            new LinkedBlockingDeque<Runnable>() {
+                @Override public boolean offer(Runnable r) {
+                    return offerFirst(r);
+                }
+            });
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private Images() {}

@@ -33,13 +33,18 @@ Sister project: TOSanthony/free-my-tv (the tvOS-style home screen); its measurem
   Séries: one row of `PosterCard` per category; OK opens `DetailActivity`), `SettingsScreen` (theme, stream format, groups shown per tab: TV, Films, Séries (`Prefs.hidden(kind)`), update, change playlist).
 - `PlayerActivity` plays a live channel (Up/Down zap in the list it was opened from, OK shows the banner), a movie or
   an episode (Left/Right jump 10 s, held 30 s, OK pauses, starts where the person stopped, goes on to the next episode).
-  Where they stopped is `Resume`, in the private preferences under a hash of the address (0 none, -1 seen).
+  Where they stopped is `Resume`, in the private preferences under a hash of the address (0 none, -1 seen). Its controls
+  are tvOS's (`ZapOverlay`): Up (Menu on a live channel) puts the focus on the round buttons, audio and subtitles; OK opens
+  their popup of choices (`PlayerActivity.openPopup`, Media3 track overrides); subtitles are drawn by `ZapOverlay` from
+  `onCues` (text only, no bitmap subtitles).
 - `DetailActivity`: a movie's page (Lecture / Reprendre / Depuis le début) or a series' (seasons, episodes). Xtream gives
   the summary and episodes at open time (`get_vod_info`, `get_series_info`, off the UI thread through `Library.background`);
   an M3U list's episodes are gathered by series from names like "Show S01E02" (`Library.set`, `Library.episodes`).
 - Data: `Source` (what the person signed in with) → `Library.refresh` → `M3u` or `Xtream` → `channels.tsv` in the app's
   files, read again at start (`Library.load`). `Channel.kind`: 0 live, 1 movie, 2 series. An Xtream series is stored as
   address `series:<id>`; its episodes are not stored. A server without films or series, or failing there, still gives its channels.
+  A group hidden in Réglages is dropped in `Library.set` (its channels are not kept, so its pictures are never asked
+  for); `Library.groupNames(kind)` still lists it, and `Library.reapply` rebuilds from `channels.tsv` when the person leaves the groups.
 
 ## Next steps (the person's plan)
 

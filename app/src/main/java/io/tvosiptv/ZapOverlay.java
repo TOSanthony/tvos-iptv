@@ -2,40 +2,87 @@ package io.tvosiptv;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.text.TextPaint;
+import android.text.TextUtils;
 import android.view.View;
 
-/** Over the video: the channel's banner at the bottom, and a message in the middle (loading, error). */
+/**
+ * Over the video. A live channel: a card at the bottom. A movie or an episode (or the controls, on any of them), as
+ * tvOS's player: title, progress bar and round buttons over a shade, and the popup of a button's choices.
+ * Everything is drawn from numbers written for 1920×1080, measured from the bottom.
+ */
 final class ZapOverlay extends View {
+    private static final String[] NONE = new String[0];
+
     private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint tx = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint shade = new Paint();
+    private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint tx = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private final RectF bar = new RectF();
+    private final Path speaker = new Path();
+    private final Path tick = new Path();
+    private LinearGradient grad;
+
     private String name = "";
     private String sub = "";
+    private String shownName = "";
+    private String shownSub = "";
     private String count = "";
     private String center;
     private boolean banner;
     private boolean vod;
+    private boolean controls;
+    private int focusBtn = -1;
     private long posMs;
     private long durMs;
+    private String[] caption = NONE;
+
+    private boolean popup;
+    private String pTitle = "";
+    private String pRight = "";
+    private String[] pItems = NONE;
+    private boolean[] pChecked = new boolean[0];
+    private int pSel;
 
     ZapOverlay(Context c) {
         super(c);
         setFocusable(false);
         tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        line.setStyle(Paint.Style.STROKE);
+        line.setStrokeCap(Paint.Cap.ROUND);
+        line.setStrokeJoin(Paint.Join.ROUND);
+        // Icons are drawn in a 56-unit square around 0,0, then scaled.
+        speaker.moveTo(-13, -5);
+        speaker.lineTo(-6, -5);
+        speaker.lineTo(3, -12);
+        speaker.lineTo(3, 12);
+        speaker.lineTo(-6, 5);
+        speaker.lineTo(-13, 5);
+        speaker.close();
+        tick.moveTo(0, 0);
+        tick.lineTo(9, 11);
+        tick.lineTo(28, -14);
     }
 
     void set(String name, String sub, String count) {
         this.name = name;
         this.sub = sub;
         this.count = count;
+        tx.setTextSize(Ui.pf(58));
+        shownName = TextUtils.ellipsize(name, tx, Ui.pf(1400), TextUtils.TruncateAt.END).toString();
+        tx.setTextSize(Ui.pf(30));
+        shownSub = TextUtils.ellipsize(sub == null ? "" : sub, tx, Ui.pf(1400), TextUtils.TruncateAt.END).toString();
         invalidate();
     }
 
-    /** A movie or an episode: the banner is taller and shows the progress. */
+    /** A movie or an episode: the banner is tvOS's, with the progress bar. */
     void setVod(boolean v) {
         vod = v;
         posMs = 0;
@@ -47,6 +94,43 @@ final class ZapOverlay extends View {
         posMs = pos;
         durMs = dur;
         if (banner) invalidate();
+    }
+
+    /** The round buttons open (they show on a live channel only then); focused is the one chosen, or -1. */
+    void setControls(boolean on, int focused) {
+        controls = on;
+        focusBtn = focused;
+        invalidate();
+    }
+
+    void showPopup(String title, String right, String[] items, boolean[] checked, int sel) {
+        popup = true;
+        pTitle = title;
+        pRight = right == null ? "" : right;
+        pItems = items;
+        pChecked = checked;
+        pSel = sel;
+        invalidate();
+    }
+
+    void hidePopup() {
+        popup = false;
+        invalidate();
+    }
+
+    void setSelected(int sel) {
+        pSel = sel;
+        invalidate();
+    }
+
+    /** The subtitle line(s) of the moment; "" for none. */
+    void setCaption(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            caption = NONE;
+        } else {
+            caption = text.trim().split("\n");
+        }
+        invalidate();
     }
 
     void showBanner(boolean on) {
@@ -63,46 +147,194 @@ final class ZapOverlay extends View {
         invalidate();
     }
 
+    @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        grad = new LinearGradient(0, h - Ui.pf(520), 0, h, 0x00000000, 0xDD000000, Shader.TileMode.CLAMP);
+    }
+
+    private float y(float design) {
+        return getHeight() - Ui.pf(1080 - design);
+    }
+
     @Override protected void onDraw(Canvas c) {
         float w = getWidth();
         float h = getHeight();
+        boolean tv = banner && (vod || controls);
+        drawCaption(c, w, h, tv);
         if (banner) {
-            r.set(Ui.pf(90), h - Ui.pf(vod ? 320 : 260), w - Ui.pf(90), h - Ui.pf(90));
-            bg.setColor(0xDD1C1C1E);
-            c.drawRoundRect(r, Ui.pf(44), Ui.pf(44), bg);
-            tx.setTextAlign(Paint.Align.LEFT);
-            tx.setColor(0xFFFFFFFF);
-            tx.setTextSize(Ui.pf(50));
-            c.drawText(name, r.left + Ui.pf(44), r.top + Ui.pf(84), tx);
-            tx.setColor(0xFF98989D);
-            tx.setTextSize(Ui.pf(30));
-            c.drawText(sub, r.left + Ui.pf(44), r.top + Ui.pf(132), tx);
-            tx.setTextAlign(Paint.Align.RIGHT);
-            c.drawText(count, r.right - Ui.pf(44), r.top + Ui.pf(84), tx);
-            if (vod && durMs > 0) {
-                String t = Resume.time(posMs) + " / " + Resume.time(durMs);
-                c.drawText(t, r.right - Ui.pf(44), r.top + Ui.pf(132), tx);
-                float x0 = r.left + Ui.pf(44);
-                float x1 = r.right - Ui.pf(44);
-                float y = r.bottom - Ui.pf(44);
-                bar.set(x0, y, x1, y + Ui.pf(8));
-                bg.setColor(0x55FFFFFF);
-                c.drawRoundRect(bar, Ui.pf(4), Ui.pf(4), bg);
-                float f = Math.max(0f, Math.min(1f, posMs / (float) durMs));
-                bar.set(x0, y, x0 + (x1 - x0) * f, y + Ui.pf(8));
-                bg.setColor(0xFFFFFFFF);
-                c.drawRoundRect(bar, Ui.pf(4), Ui.pf(4), bg);
-            }
+            if (tv) drawControls(c, w, h);
+            else drawCard(c, w, h);
         }
+        if (popup && tv) drawPopup(c, w);
         if (center != null) {
             tx.setTextAlign(Paint.Align.CENTER);
             tx.setTextSize(Ui.pf(40));
+            tx.setStyle(Paint.Style.FILL);
             float tw = tx.measureText(center);
             r.set((w - tw) / 2f - Ui.pf(48), h / 2f - Ui.pf(60), (w + tw) / 2f + Ui.pf(48), h / 2f + Ui.pf(60));
             bg.setColor(0xDD1C1C1E);
             c.drawRoundRect(r, Ui.pf(60), Ui.pf(60), bg);
             tx.setColor(0xFFFFFFFF);
             c.drawText(center, w / 2f, h / 2f - (tx.descent() + tx.ascent()) / 2f, tx);
+        }
+    }
+
+    /** The live channel's card. */
+    private void drawCard(Canvas c, float w, float h) {
+        r.set(Ui.pf(90), h - Ui.pf(260), w - Ui.pf(90), h - Ui.pf(90));
+        bg.setColor(0xDD1C1C1E);
+        c.drawRoundRect(r, Ui.pf(44), Ui.pf(44), bg);
+        tx.setStyle(Paint.Style.FILL);
+        tx.setTextAlign(Paint.Align.LEFT);
+        tx.setColor(0xFFFFFFFF);
+        tx.setTextSize(Ui.pf(50));
+        c.drawText(name, r.left + Ui.pf(44), r.top + Ui.pf(84), tx);
+        tx.setColor(0xFF98989D);
+        tx.setTextSize(Ui.pf(30));
+        c.drawText(sub, r.left + Ui.pf(44), r.top + Ui.pf(132), tx);
+        tx.setTextAlign(Paint.Align.RIGHT);
+        c.drawText(count, r.right - Ui.pf(44), r.top + Ui.pf(84), tx);
+    }
+
+    /** tvOS's: what it is, a title, the round buttons on the right, the bar and its times. */
+    private void drawControls(Canvas c, float w, float h) {
+        shade.setShader(grad);
+        c.drawRect(0, h - Ui.pf(520), w, h, shade);
+        float left = Ui.pf(85);
+        float right = w - Ui.pf(80);
+        tx.setStyle(Paint.Style.FILL);
+        tx.setTextAlign(Paint.Align.LEFT);
+        tx.setColor(0xE6FFFFFF);
+        tx.setTextSize(Ui.pf(30));
+        c.drawText(shownSub, left, y(815), tx);
+        tx.setColor(0xFFFFFFFF);
+        tx.setTextSize(Ui.pf(58));
+        c.drawText(shownName, left, y(890), tx);
+        if (count.length() > 0) {
+            tx.setTextAlign(Paint.Align.RIGHT);
+            tx.setTextSize(Ui.pf(30));
+            tx.setColor(0xE6FFFFFF);
+            c.drawText(count, right, y(815), tx);
+        }
+
+        for (int i = 0; i < PlayerActivity.BUTTONS; i++) {
+            float cx = right - Ui.pf(28) - (PlayerActivity.BUTTONS - 1 - i) * Ui.pf(89);
+            drawButton(c, i, cx, y(875), i == focusBtn);
+        }
+
+        if (vod && durMs > 0) {
+            bar.set(left, y(930), right, y(944));
+            bg.setColor(0x66FFFFFF);
+            c.drawRoundRect(bar, Ui.pf(7), Ui.pf(7), bg);
+            float f = Math.max(0f, Math.min(1f, posMs / (float) durMs));
+            float kx = left + (right - left) * f;
+            bar.set(left, y(930), kx, y(944));
+            bg.setColor(0xDDFFFFFF);
+            c.drawRoundRect(bar, Ui.pf(7), Ui.pf(7), bg);
+            bar.set(kx - Ui.pf(2), y(924), kx + Ui.pf(2), y(950));
+            bg.setColor(0xFFFFFFFF);
+            c.drawRoundRect(bar, Ui.pf(2), Ui.pf(2), bg);
+            tx.setTextSize(Ui.pf(28));
+            tx.setColor(0xFFFFFFFF);
+            tx.setTextAlign(Paint.Align.CENTER);
+            float tx0 = Math.max(left + Ui.pf(50), Math.min(right - Ui.pf(190), kx));
+            c.drawText(Resume.clock(posMs), tx0, y(978), tx);
+            tx.setTextAlign(Paint.Align.RIGHT);
+            c.drawText("-" + Resume.clock(Math.max(0, durMs - posMs)), right, y(978), tx);
+        }
+    }
+
+    /** A round button; 0 is the audio track, 1 the subtitles. White with a dark icon when it has the focus. */
+    private void drawButton(Canvas c, int i, float cx, float cy, boolean focused) {
+        float rad = Ui.pf(focused ? 34 : 28);
+        bg.setColor(focused ? 0xFFFFFFFF : 0x44FFFFFF);
+        c.drawCircle(cx, cy, rad, bg);
+        int ink = focused ? 0xFF1C1C1E : 0xFFFFFFFF;
+        c.save();
+        c.translate(cx, cy);
+        c.scale(Ui.k, Ui.k);
+        line.setColor(ink);
+        line.setStrokeWidth(3.2f);
+        if (i == 0) {
+            bg.setColor(ink);
+            c.drawPath(speaker, bg);
+            r.set(-2, -8, 10, 8);
+            c.drawArc(r, -50, 100, false, line);
+            r.set(-4, -14, 16, 14);
+            c.drawArc(r, -50, 100, false, line);
+        } else {
+            r.set(-15, -11, 15, 11);
+            c.drawRoundRect(r, 5, 5, line);
+            c.drawLine(-9, -2, -2, -2, line);
+            c.drawLine(3, -2, 9, -2, line);
+            c.drawLine(-9, 4, 1, 4, line);
+        }
+        c.restore();
+    }
+
+    /** The choices of a button, as tvOS's panel: a title, then the lines, a tick on the one in use. */
+    private void drawPopup(Canvas c, float w) {
+        int n = pItems.length;
+        int shown = Math.min(n, 7);
+        int first = Math.max(0, Math.min(pSel - 3, n - shown));
+        float pw = Ui.pf(460);
+        float right = w - Ui.pf(80);
+        float bottom = y(815);
+        float top = bottom - Ui.pf(76 + 74 * shown + 22);
+        r.set(right - pw, top, right, bottom);
+        bg.setColor(0xF0E4E7E1);
+        c.drawRoundRect(r, Ui.pf(40), Ui.pf(40), bg);
+        float x0 = right - pw + Ui.pf(26);
+        float x1 = right - Ui.pf(26);
+        tx.setStyle(Paint.Style.FILL);
+        tx.setTextSize(Ui.pf(34));
+        tx.setColor(0xFF1C1C1E);
+        tx.setTextAlign(Paint.Align.LEFT);
+        c.drawText(pTitle, x0, top + Ui.pf(52), tx);
+        tx.setTextAlign(Paint.Align.RIGHT);
+        tx.setTextSize(Ui.pf(30));
+        tx.setColor(0xFF48484A);
+        c.drawText(TextUtils.ellipsize(pRight, tx, Ui.pf(230), TextUtils.TruncateAt.END).toString(), x1, top + Ui.pf(52), tx);
+        for (int k = 0; k < shown; k++) {
+            int i = first + k;
+            float rowTop = top + Ui.pf(76 + 74 * k);
+            boolean on = i == pSel;
+            if (on) {
+                r.set(right - pw - Ui.pf(10), rowTop, right + Ui.pf(10), rowTop + Ui.pf(74));
+                bg.setColor(0xFFFFFFFF);
+                c.drawRoundRect(r, Ui.pf(36), Ui.pf(36), bg);
+            }
+            tx.setTextAlign(Paint.Align.LEFT);
+            tx.setTextSize(Ui.pf(34));
+            tx.setColor(0xFF1C1C1E);
+            String label = TextUtils.ellipsize(pItems[i], tx, pw - Ui.pf(120), TextUtils.TruncateAt.END).toString();
+            c.drawText(label, on ? x0 - Ui.pf(4) : x0, rowTop + Ui.pf(48), tx);
+            if (pChecked[i]) {
+                c.save();
+                c.translate(x1 - Ui.pf(34), rowTop + Ui.pf(38));
+                c.scale(Ui.k, Ui.k);
+                line.setColor(0xFF1C1C1E);
+                line.setStrokeWidth(5f);
+                c.drawPath(tick, line);
+                c.restore();
+            }
+        }
+    }
+
+    private void drawCaption(Canvas c, float w, float h, boolean controlsUp) {
+        if (caption.length == 0) return;
+        float base = h - Ui.pf(controlsUp ? 330 : 110);
+        tx.setTextAlign(Paint.Align.CENTER);
+        tx.setTextSize(Ui.pf(40));
+        for (int i = caption.length - 1; i >= 0; i--) {
+            float yy = base - (caption.length - 1 - i) * Ui.pf(50);
+            tx.setStyle(Paint.Style.STROKE);
+            tx.setStrokeWidth(Ui.pf(7));
+            tx.setColor(0xFF000000);
+            c.drawText(caption[i], w / 2f, yy, tx);
+            tx.setStyle(Paint.Style.FILL);
+            tx.setColor(0xFFFFFFFF);
+            c.drawText(caption[i], w / 2f, yy, tx);
         }
     }
 }

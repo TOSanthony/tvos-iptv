@@ -31,4 +31,15 @@ final class Resume {
         if (h > 0) return h + ":" + (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r;
         return m + ":" + (r < 10 ? "0" : "") + r;
     }
+
+    /** 00:00 or 1:02:03, as the player's bar shows it. */
+    static String clock(long ms) {
+        long s = Math.max(0, ms / 1000);
+        long h = s / 3600;
+        long m = (s % 3600) / 60;
+        long r = s % 60;
+        String mm = (m < 10 ? "0" : "") + m;
+        String ss = (r < 10 ? "0" : "") + r;
+        return h > 0 ? h + ":" + mm + ":" + ss : mm + ":" + ss;
+    }
 }
