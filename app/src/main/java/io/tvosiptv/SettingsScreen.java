@@ -182,14 +182,25 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         });
     }
 
+    /**
+     * The view with the focus must never be hidden before another one has it: Android then hands the focus to the
+     * first thing on the screen, the TV tab, and the tab switches. So the box holds it while the lines change.
+     */
+    private void hold() {
+        groupsBox.setFocusable(true);
+        groupsBox.requestFocus();
+    }
+
     private void openGroups() {
         groupKind = -1;
-        menu.setVisibility(View.GONE);
         groupsBox.setVisibility(View.VISIBLE);
+        hold();
+        menu.setVisibility(View.GONE);
         showGroupList();
     }
 
     private void showGroupList() {
+        hold();
         groupsTitle.setText(groupKind < 0 ? "Groupes affichés" : "Groupes · " + KINDS[groupKind]);
         groupNames = groupKind < 0 ? new ArrayList<String>() : Library.groupNames(groupKind);
         groupsList.getAdapter().notifyDataSetChanged();
@@ -197,7 +208,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         groupsList.post(new Runnable() {
             @Override public void run() {
                 View first = groupsList.getChildAt(0);
-                if (first != null) first.requestFocus();
+                if (first != null && first.requestFocus()) groupsBox.setFocusable(false);
             }
         });
     }
@@ -209,10 +220,11 @@ final class SettingsScreen extends Pane implements Updates.Listener {
                 showGroupList();
                 return true;
             }
-            groupsBox.setVisibility(View.GONE);
             menu.setVisibility(View.VISIBLE);
-            refreshValues();
+            groupsBox.setFocusable(false);
             groupsRow.requestFocus();
+            groupsBox.setVisibility(View.GONE);
+            refreshValues();
             return true;
         }
         return false;
