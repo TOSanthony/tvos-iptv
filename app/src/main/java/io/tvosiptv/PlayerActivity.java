@@ -28,10 +28,12 @@ import androidx.media3.common.VideoSize;
 import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.CueGroup;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.DecoderReuseEvaluation;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.audio.AudioCapabilities;
 import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
@@ -65,6 +67,10 @@ public class PlayerActivity extends Activity {
 
     /** 0 playing; 1 a round button has the focus; 2 its popup is open. */
     private int mode;
+    private String baseSub = "";
+    private String audioInfo = "";
+    private String curName = "";
+    private String curCount = "";
     private int btn;
     private int sel;
     private final List<Opt> opts = new ArrayList<Opt>();
@@ -154,6 +160,13 @@ public class PlayerActivity extends Activity {
                 .build();
         player.setAudioAttributes(new AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true);
+        player.addAnalyticsListener(new AnalyticsListener() {
+            @Override public void onAudioInputFormatChanged(AnalyticsListener.EventTime t, Format f, DecoderReuseEvaluation r) {
+                String mime = f.sampleMimeType == null ? "?" : f.sampleMimeType.replace("audio/", "");
+                audioInfo = mime + (f.channelCount > 0 ? " " + f.channelCount + " canaux" : "");
+                showInfo();
+            }
+        });
         player.setVideoSurfaceView(surface);
         player.addListener(new Player.Listener() {
             @Override public void onVideoSizeChanged(VideoSize v) {
@@ -235,7 +248,11 @@ public class PlayerActivity extends Activity {
         overlay.setVod(vod);
         overlay.setCaption("");
         closeControls(false);
-        overlay.set(c.name, c.group, vod && list.size() == 1 ? "" : (i + 1) + " / " + list.size());
+        curName = c.name;
+        curCount = vod && list.size() == 1 ? "" : (i + 1) + " / " + list.size();
+        baseSub = c.group == null ? "" : c.group;
+        audioInfo = "";
+        showInfo();
         overlay.setCenter(null);
         flashBanner();
         if (player == null) return;
@@ -347,6 +364,11 @@ public class PlayerActivity extends Activity {
     }
 
     // ---- The round buttons and their popup ----
+
+    /** The line under the title: what it is, and the sound being played (to tell what a film carries). */
+    private void showInfo() {
+        overlay.set(curName, audioInfo.isEmpty() ? baseSub : baseSub + " · Son : " + audioInfo, curCount);
+    }
 
     private void openControls() {
         if (player == null) return;
