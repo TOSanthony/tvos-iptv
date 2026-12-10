@@ -35,7 +35,17 @@ final class VodPane extends Pane {
         this.kind = kind;
 
         rows = new RecyclerView(a);
-        rows.setLayoutManager(new LinearLayoutManager(a));
+        rows.setLayoutManager(new LinearLayoutManager(a) {
+            /** The row with the focus always goes to the top: going down or up, the rows stay lined up the same way. */
+            @Override public boolean requestChildRectangleOnScreen(RecyclerView parent, View child, Rect rect,
+                    boolean immediate) {
+                int dy = child.getTop() - parent.getPaddingTop();
+                if (dy == 0) return false;
+                if (immediate) parent.scrollBy(0, dy);
+                else parent.smoothScrollBy(0, dy);
+                return true;
+            }
+        });
         rows.setClipToPadding(false);
         rows.setClipChildren(true);
         // Rows scrolled out of sight stay as they were (their place, their focus) instead of being filled again.
