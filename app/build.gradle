@@ -1,0 +1,55 @@
+plugins {
+    id 'com.android.application'
+}
+
+def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+def ksPath = System.getenv('RELEASE_KEYSTORE')
+
+android {
+    namespace 'io.tvosiptv'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'io.tvosiptv'
+        minSdk 23
+        targetSdk 34
+        versionCode 1000 + run
+        versionName "1.0.${run}"
+    }
+
+    signingConfigs {
+        if (ksPath) {
+            release {
+                storeFile file(ksPath)
+                storePassword System.getenv('RELEASE_KEYSTORE_PASS')
+                keyAlias 'release'
+                keyPassword System.getenv('RELEASE_KEYSTORE_PASS')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Without the release key (a build on a computer), the debug key signs it.
+            signingConfig ksPath ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // Media3 marks some APIs @UnstableApi: lint would stop the release build on them.
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.4.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
+    implementation 'androidx.recyclerview:recyclerview:1.3.2'
+}

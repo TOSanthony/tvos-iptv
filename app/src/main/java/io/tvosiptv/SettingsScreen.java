@@ -1,0 +1,226 @@
+package io.tvosiptv;
+
+import android.content.Context;
+import android.graphics.Rect;
+import android.graphics.Typeface;
+import android.text.format.DateFormat;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/** The Settings tab, in tvOS's way: a list of lines, and a list of groups to show or hide. */
+final class SettingsScreen extends Pane {
+    private static final String[] THEMES = {"Auto", "Clair", "Sombre"};
+
+    private final MainActivity act;
+    private final LinearLayout menu;
+    private final RowView theme, format, groupsRow, update, change;
+    private final LinearLayout groupsBox;
+    private final RecyclerView groupsList;
+    private List<String> groupNames = new ArrayList<String>();
+    private boolean updating;
+
+    SettingsScreen(MainActivity a) {
+        super(a);
+        act = a;
+
+        menu = new LinearLayout(a);
+        menu.setOrientation(LinearLayout.VERTICAL);
+        menu.setGravity(Gravity.CENTER_HORIZONTAL);
+        theme = row("Thème", "");
+        format = row("Format des chaînes (Xtream)", "");
+        groupsRow = row("Groupes affichés", "");
+        update = row("Mettre à jour la liste", "");
+        change = row("Changer de playlist", "");
+        menu.addView(title("Réglages"));
+        menu.addView(theme, rowParams());
+        menu.addView(format, rowParams());
+        menu.addView(groupsRow, rowParams());
+        menu.addView(update, rowParams());
+        menu.addView(change, rowParams());
+        LayoutParams mp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        mp.topMargin = Ui.px(10);
+        addView(menu, mp);
+
+        groupsBox = new LinearLayout(a);
+        groupsBox.setOrientation(LinearLayout.VERTICAL);
+        groupsBox.setGravity(Gravity.CENTER_HORIZONTAL);
+        groupsBox.addView(title("Groupes affichés"));
+        groupsList = new RecyclerView(a);
+        groupsList.setLayoutManager(new LinearLayoutManager(a));
+        groupsList.setClipToPadding(false);
+        groupsList.setItemAnimator(null);
+        groupsList.setFocusable(false);
+        groupsList.addItemDecoration(new RecyclerView.ItemDecoration() {
+            @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State s) {
+                out.set(0, 0, 0, Ui.px(14));
+            }
+        });
+        groupsList.setAdapter(new GroupAdapter());
+        groupsBox.addView(groupsList, new LinearLayout.LayoutParams(Ui.px(1200), ViewGroup.LayoutParams.MATCH_PARENT));
+        groupsBox.setVisibility(View.GONE);
+        LayoutParams gp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        gp.topMargin = Ui.px(10);
+        addView(groupsBox, gp);
+
+        theme.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Prefs.setThemeMode((Prefs.themeMode() + 1) % 3);
+                act.showHome(3);
+            }
+        });
+        format.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Prefs.put("ext", "ts".equals(Prefs.get("ext", "m3u8")) ? "m3u8" : "ts");
+                refreshValues();
+            }
+        });
+        groupsRow.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                openGroups();
+            }
+        });
+        update.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                runUpdate();
+            }
+        });
+        change.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                act.showLogin();
+            }
+        });
+        refreshValues();
+    }
+
+    private TextView title(String s) {
+        TextView t = new TextView(act);
+        t.setText(s);
+        t.setTextColor(Look.text());
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(52));
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, 0, 0, Ui.px(24));
+        return t;
+    }
+
+    private RowView row(String title, String value) {
+        RowView r = new RowView(act);
+        r.set(title, value);
+        return r;
+    }
+
+    private LinearLayout.LayoutParams rowParams() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Ui.px(1200), Ui.px(96));
+        p.bottomMargin = Ui.px(14);
+        return p;
+    }
+
+    private void refreshValues() {
+        theme.set("Thème", THEMES[Prefs.themeMode()]);
+        boolean xt = Source.XTREAM.equals(Prefs.get("type", ""));
+        format.set("Format des chaînes (Xtream)", xt ? ("ts".equals(Prefs.get("ext", "m3u8")) ? "TS" : "M3U8 (HLS)") : "Sans objet");
+        int hidden = Prefs.hidden().size();
+        groupsRow.set("Groupes affichés", hidden == 0 ? "Tous" : hidden + " masqué" + (hidden > 1 ? "s" : ""));
+        if (!updating) {
+            long t = Prefs.updated();
+            String when = t == 0 ? "" : DateFormat.format("d MMM, HH:mm", new Date(t)).toString();
+            update.set("Mettre à jour la liste", when.isEmpty() ? Library.total + " chaînes" : Library.total + " chaînes · " + when);
+        }
+    }
+
+    private void runUpdate() {
+        if (updating) return;
+        updating = true;
+        update.set("Mettre à jour la liste", "Mise à jour…");
+        Library.refresh(act, Source.fromPrefs(), new Library.Done() {
+            @Override public void done(String error) {
+                updating = false;
+                refreshValues();
+                if (error != null) update.set("Mettre à jour la liste", error);
+            }
+        });
+    }
+
+    private void openGroups() {
+        groupNames = Library.groupNames();
+        groupsList.getAdapter().notifyDataSetChanged();
+        menu.setVisibility(View.GONE);
+        groupsBox.setVisibility(View.VISIBLE);
+        groupsList.post(new Runnable() {
+            @Override public void run() {
+                View first = groupsList.getChildAt(0);
+                if (first != null) first.requestFocus();
+            }
+        });
+    }
+
+    @Override boolean onBack() {
+        if (groupsBox.getVisibility() == View.VISIBLE) {
+            groupsBox.setVisibility(View.GONE);
+            menu.setVisibility(View.VISIBLE);
+            refreshValues();
+            groupsRow.requestFocus();
+            return true;
+        }
+        return false;
+    }
+
+    /** First line: show all. Then one line per group, a check when it's shown. */
+    private final class GroupAdapter extends RecyclerView.Adapter<GroupAdapter.VH> {
+        final class VH extends RecyclerView.ViewHolder {
+            final RowView row;
+
+            VH(RowView r) {
+                super(r);
+                row = r;
+            }
+        }
+
+        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
+            Context c = parent.getContext();
+            RowView r = new RowView(c);
+            r.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(96)));
+            return new VH(r);
+        }
+
+        @Override public void onBindViewHolder(final VH h, int pos) {
+            if (pos == 0) {
+                h.row.set("Tout afficher", "");
+                h.row.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        Prefs.setHidden(new HashSet<String>());
+                        notifyDataSetChanged();
+                    }
+                });
+                return;
+            }
+            final String name = groupNames.get(pos - 1);
+            h.row.set(name, Prefs.hidden().contains(name) ? "" : "✓");
+            h.row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Set<String> hidden = Prefs.hidden();
+                    if (!hidden.remove(name)) hidden.add(name);
+                    Prefs.setHidden(hidden);
+                    h.row.set(name, hidden.contains(name) ? "" : "✓");
+                }
+            });
+        }
+
+        @Override public int getItemCount() {
+            return groupNames.size() + 1;
+        }
+    }
+}
