@@ -7,7 +7,9 @@ import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.KeyEvent;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -32,6 +34,7 @@ final class VodPane extends Pane {
     private int leadPos = 0;
     private int leadOff = 0;
     private boolean syncing;
+    private boolean moving;
     private final List<RecyclerView> inner = new ArrayList<RecyclerView>();
 
     VodPane(MainActivity a, int kind) {
@@ -109,6 +112,49 @@ final class VodPane extends Pane {
         syncing = was;
     }
 
+    /**
+     * Up and Down go to the poster of the same column in the next row. Android's own search picks the nearest poster of
+     * a row that was just drawn again, and that one is not always in the same column: the rows seemed to shift.
+     */
+    private void focusAt(final int row, final int col) {
+        moving = true;
+        rows.postDelayed(new Runnable() {
+            @Override public void run() {
+                moving = false;
+            }
+        }, 600);
+        ((LinearLayoutManager) rows.getLayoutManager()).scrollToPositionWithOffset(row, 0);
+        afterLayout(rows, new Runnable() {
+            @Override public void run() {
+                RecyclerView.ViewHolder vh = rows.findViewHolderForAdapterPosition(row);
+                if (!(vh instanceof RowsAdapter.VH)) {
+                    moving = false;
+                    return;
+                }
+                final RecyclerView r = ((RowsAdapter.VH) vh).row;
+                align(r);
+                afterLayout(r, new Runnable() {
+                    @Override public void run() {
+                        RecyclerView.ViewHolder pv = r.findViewHolderForAdapterPosition(col);
+                        if (pv != null) pv.itemView.requestFocus();
+                        else r.requestFocus();
+                        moving = false;
+                    }
+                });
+            }
+        });
+    }
+
+    private void afterLayout(final View v, final Runnable r) {
+        v.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override public void onGlobalLayout() {
+                v.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                r.run();
+            }
+        });
+        v.requestLayout();
+    }
+
     private void open(Channel ch) {
         Library.detail = ch;
         act.startActivity(new Intent(act, DetailActivity.class));
@@ -176,6 +222,7 @@ final class VodPane extends Pane {
             List<Channel> list = data.get(name);
             if (list == null) list = new ArrayList<Channel>();
             h.head.setText(name);
+            h.posters.rowPos = pos;
             h.posters.setItems(list);
             align(h.row);
         }
@@ -196,6 +243,7 @@ final class VodPane extends Pane {
         }
 
         private List<Channel> items = new ArrayList<Channel>();
+        int rowPos;
 
         void setItems(List<Channel> list) {
             if (items == list) return;
@@ -211,6 +259,16 @@ final class VodPane extends Pane {
 
         @Override public void onBindViewHolder(final VH h, int pos) {
             h.card.bind(items.get(pos));
+            h.card.setOnKeyListener(new View.OnKeyListener() {
+                @Override public boolean onKey(View v, int code, KeyEvent e) {
+                    if (code != KeyEvent.KEYCODE_DPAD_UP && code != KeyEvent.KEYCODE_DPAD_DOWN) return false;
+                    int col = h.getBindingAdapterPosition();
+                    int to = rowPos + (code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1);
+                    if (col == RecyclerView.NO_POSITION || to < 0 || to >= names.size()) return false;
+                    if (e.getAction() == KeyEvent.ACTION_DOWN && !moving) focusAt(to, col);
+                    return true;
+                }
+            });
             h.card.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     int p = h.getBindingAdapterPosition();
