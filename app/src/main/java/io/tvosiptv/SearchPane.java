@@ -3,18 +3,12 @@ package io.tvosiptv;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Rect;
-import android.graphics.drawable.GradientDrawable;
-import android.text.Editable;
-import android.text.InputType;
-import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
-import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -26,22 +20,24 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/** The Rechercher tab: a field at the top, the channels, films and series whose name matches below. */
+/** The Rechercher tab, as tvOS's: the text typed, the keyboard in a row, the matching channels, films and series below. */
 final class SearchPane extends Pane {
-    private static final int COLUMNS = 6;
+    private static final int COLUMNS = 8;
     private static final int MAX_LIVE = 30;
     private static final int MAX_VOD = 60;
 
     private final MainActivity act;
-    private final EditText field;
+    private final QueryView query;
+    private final LinearLayout keys;
     private final RecyclerView grid;
     private final ResultAdapter results = new ResultAdapter();
     private final TextView note;
-    private final GradientDrawable fieldBg = new GradientDrawable();
+    private final StringBuilder text = new StringBuilder();
+    private boolean digits;
     private int generation = 0;
     private final Runnable run = new Runnable() {
         @Override public void run() {
-            search(field.getText().toString());
+            search(text.toString());
         }
     };
 
@@ -49,51 +45,37 @@ final class SearchPane extends Pane {
         super(a);
         act = a;
 
-        field = new EditText(a);
-        field.setSingleLine(true);
-        field.setInputType(InputType.TYPE_CLASS_TEXT);
-        field.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        field.setHint("Une chaîne, un film, une série");
-        field.setHintTextColor(Look.sub());
-        field.setTextColor(Look.text());
-        field.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(34));
-        field.setPadding(Ui.px(36), 0, Ui.px(36), 0);
-        field.setGravity(Gravity.CENTER_VERTICAL);
-        fieldBg.setCornerRadius(Ui.pf(30));
-        fieldBg.setColor(Look.field());
-        field.setBackground(fieldBg);
-        field.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean has) {
-                // As everything focused here: a white field with dark text.
-                fieldBg.setColor(has ? Look.focusFill() : Look.field());
-                field.setTextColor(has ? Look.focusText() : Look.text());
-                field.setHintTextColor(has ? 0xFF6C6C70 : Look.sub());
-            }
-        });
-        field.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int st, int c, int af) {}
+        query = new QueryView(a);
+        query.set("");
+        LayoutParams qp = new LayoutParams(Ui.px(1100), Ui.px(90), Gravity.TOP | Gravity.START);
+        qp.leftMargin = Ui.px(90);
+        addView(query, qp);
 
-            @Override public void onTextChanged(CharSequence s, int st, int b, int c) {}
+        TextView tip = new TextView(a);
+        tip.setText("Lecture/Pause : changer de clavier");
+        tip.setTextColor(Look.sub());
+        tip.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(28));
+        LayoutParams tp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(90), Gravity.TOP | Gravity.END);
+        tp.rightMargin = Ui.px(90);
+        tip.setGravity(Gravity.CENTER_VERTICAL);
+        addView(tip, tp);
 
-            @Override public void afterTextChanged(Editable s) {
-                field.removeCallbacks(run);
-                field.postDelayed(run, 350);
-            }
-        });
-        field.setOnEditorActionListener(new TextView.OnEditorActionListener() {
-            @Override public boolean onEditorAction(TextView v, int action, KeyEvent e) {
-                if (action != EditorInfo.IME_ACTION_SEARCH && action != EditorInfo.IME_ACTION_DONE) return false;
-                InputMethodManager m = (InputMethodManager) act.getSystemService(Context.INPUT_METHOD_SERVICE);
-                if (m != null) m.hideSoftInputFromWindow(field.getWindowToken(), 0);
-                field.removeCallbacks(run);
-                search(field.getText().toString());
-                return true;
-            }
-        });
-        LayoutParams fp = new LayoutParams(Ui.px(1000), Ui.px(84), Gravity.TOP | Gravity.START);
-        fp.leftMargin = Ui.px(90);
-        fp.topMargin = Ui.px(6);
-        addView(field, fp);
+        keys = new LinearLayout(a);
+        keys.setOrientation(LinearLayout.HORIZONTAL);
+        keys.setGravity(Gravity.CENTER_VERTICAL);
+        keys.setClipChildren(false);
+        LayoutParams kp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(70), Gravity.TOP);
+        kp.topMargin = Ui.px(100);
+        addView(keys, kp);
+        buildKeys();
+
+        View rule = new View(a);
+        rule.setBackgroundColor(Look.row());
+        LayoutParams rp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.px(2)), Gravity.TOP);
+        rp.leftMargin = Ui.px(90);
+        rp.rightMargin = Ui.px(90);
+        rp.topMargin = Ui.px(186);
+        addView(rule, rp);
 
         grid = new RecyclerView(a);
         grid.setLayoutManager(new GridLayoutManager(a, COLUMNS));
@@ -101,33 +83,107 @@ final class SearchPane extends Pane {
         grid.setClipChildren(true);
         grid.setItemAnimator(null);
         grid.setFocusable(false);
-        grid.setPadding(Ui.px(90 - 20), Ui.px(30), Ui.px(90 - 20), Ui.px(60));
+        grid.setPadding(Ui.px(90 - 14), Ui.px(24), Ui.px(90 - 14), Ui.px(40));
         grid.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State s) {
-                out.set(Ui.px(20), 0, Ui.px(20), Ui.px(24));
+                out.set(Ui.px(14), 0, Ui.px(14), Ui.px(20));
             }
         });
         grid.setAdapter(results);
         LayoutParams gp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        gp.topMargin = Ui.px(110);
+        gp.topMargin = Ui.px(194);
         addView(grid, gp);
 
         note = new TextView(a);
         note.setGravity(Gravity.CENTER);
         note.setTextColor(Look.sub());
         note.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(32));
-        note.setText("Appuyez sur OK dans le champ pour écrire.");
-        addView(note, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        note.setText("Écrivez le nom d'une chaîne, d'un film ou d'une série.");
+        LayoutParams np = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        np.topMargin = Ui.px(200);
+        addView(note, np);
+    }
+
+    /** The row of keys: 123 and space, the letters (or the digits), delete. Plays the part of tvOS's keyboard. */
+    private void buildKeys() {
+        keys.removeAllViews();
+        keys.setPadding(Ui.px(90), 0, Ui.px(90), 0);
+        keys.addView(key(digits ? "ABC" : "123", KeyView.WORD), spaced());
+        keys.addView(key("ESPACE", KeyView.WORD), spaced());
+        String set = digits ? "0123456789.-'&" : "abcdefghijklmnopqrstuvwxyz";
+        for (int i = 0; i < set.length(); i++) keys.addView(key(String.valueOf(set.charAt(i)), KeyView.LETTER), spaced());
+        keys.addView(key("", KeyView.DELETE), spaced());
+    }
+
+    private static LinearLayout.LayoutParams spaced() {
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        l.rightMargin = Ui.px(6);
+        return l;
+    }
+
+    private KeyView key(final String label, int type) {
+        final KeyView k = new KeyView(act, label, type);
+        k.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                press(k);
+            }
+        });
+        if (k.type == KeyView.DELETE) {
+            k.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override public boolean onLongClick(View v) {
+                    text.setLength(0);
+                    changed();
+                    return true;
+                }
+            });
+        }
+        k.setOnKeyListener(new View.OnKeyListener() {
+            @Override public boolean onKey(View v, int code, KeyEvent e) {
+                if (code != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) return false;
+                if (e.getAction() == KeyEvent.ACTION_DOWN) switchKeyboard();
+                return true;
+            }
+        });
+        return k;
+    }
+
+    private void press(KeyView k) {
+        if (k.type == KeyView.DELETE) {
+            if (text.length() > 0) text.setLength(text.length() - 1);
+        } else if (k.label.equals("123") || k.label.equals("ABC")) {
+            switchKeyboard();
+            return;
+        } else if (k.label.equals("ESPACE")) {
+            if (text.length() > 0 && text.charAt(text.length() - 1) != ' ') text.append(' ');
+        } else {
+            text.append(k.label);
+        }
+        changed();
+    }
+
+    /** Letters or digits; the focus goes back to the key that switches. */
+    private void switchKeyboard() {
+        digits = !digits;
+        buildKeys();
+        keys.getChildAt(0).requestFocus();
+    }
+
+    private void changed() {
+        query.set(text.toString());
+        removeCallbacks(run);
+        postDelayed(run, 250);
     }
 
     @Override void enter() {
-        field.requestFocus();
+        // On the first letter, as tvOS's keyboard.
+        View k = keys.getChildCount() > 2 ? keys.getChildAt(2) : keys.getChildAt(0);
+        k.requestFocus();
     }
 
     @Override boolean onBack() {
         View f = findFocus();
         if (f != null && f.getParent() == grid) {
-            field.requestFocus();
+            enter();
             return true;
         }
         return false;
@@ -139,7 +195,7 @@ final class SearchPane extends Pane {
         final String q = text.trim().toLowerCase(Locale.ROOT);
         if (q.isEmpty()) {
             results.setItems(new ArrayList<Channel>(), 0);
-            note.setText("Appuyez sur OK dans le champ pour écrire.");
+            note.setText("Écrivez le nom d'une chaîne, d'un film ou d'une série.");
             note.setVisibility(View.VISIBLE);
             return;
         }
@@ -228,8 +284,8 @@ final class SearchPane extends Pane {
         }
 
         @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
-            PosterCard c = new PosterCard(parent.getContext(), PosterCard.W, PosterCard.H, true);
-            c.setLayoutParams(new RecyclerView.LayoutParams(Ui.px(PosterCard.W), Ui.px(PosterCard.H + PosterCard.T)));
+            PosterCard c = new PosterCard(parent.getContext(), 160, 240, true);
+            c.setLayoutParams(new RecyclerView.LayoutParams(Ui.px(160), Ui.px(240 + PosterCard.T)));
             return new VH(c);
         }
 
