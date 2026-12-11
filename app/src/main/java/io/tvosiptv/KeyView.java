@@ -48,14 +48,14 @@ final class KeyView extends View {
 
     /** Sizes taken from tvOS's keyboard at 1920×1080: letters 51.5 wide, the small keys 36 to 40 high. */
     @Override protected void onMeasure(int w, int h) {
-        float width = type == LETTER ? 51.5f : type == DELETE ? 51.5f : label.length() > 3 ? 92 : 65;
+        float width = type == LETTER ? 51.5f : type == DELETE ? 80 : label.length() > 3 ? 92 : 65;
         setMeasuredDimension(Ui.px(width), Ui.px(66));
     }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
         super.onSizeChanged(w, h, ow, oh);
         // Made here, not while drawing: the rounding of the delete key's corners.
-        if (type == DELETE) round = new CornerPathEffect(14 * (w - Ui.pf(2)) / 192f);
+        if (type == DELETE) round = new CornerPathEffect(14 * Ui.pf(46) / 192f);
     }
 
     @Override protected void onFocusChanged(boolean gained, int direction, Rect previous) {
@@ -90,7 +90,7 @@ final class KeyView extends View {
 
     /** tvOS's delete key: a pentagon pointing left, rounded, with a cross cut out (its picture is 192×165 units). */
     private void drawDelete(Canvas c, float w, float h, boolean f) {
-        float k = (w - Ui.pf(2)) / 192f;
+        float k = Ui.pf(46) / 192f;
         float ox = (w - 192f * k) / 2f - 3f * k;
         float oy = (h - 165f * k) / 2f - 38f * k;
         shape.reset();
