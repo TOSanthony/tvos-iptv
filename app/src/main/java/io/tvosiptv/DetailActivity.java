@@ -224,6 +224,16 @@ public class DetailActivity extends Activity {
         }
     }
 
+    /** A page with no summary from the provider takes TMDB's, when the person gave a key. */
+    private void tmdbPlot() {
+        if (!Tmdb.on()) return;
+        Tmdb.find(ch, new Tmdb.Cb() {
+            @Override public void got(String poster, String overview) {
+                if (!isDestroyed() && !overview.isEmpty() && plotView.getText().length() == 0) plotView.setText(overview);
+            }
+        });
+    }
+
     private void loaded(Detail d, String err) {
         if (d == null) {
             plotView.setText("Impossible de lire les épisodes (" + err + ").");
@@ -231,6 +241,7 @@ public class DetailActivity extends Activity {
         }
         metaView.setText(d.meta);
         plotView.setText(d.plot);
+        if (d.plot.isEmpty()) tmdbPlot();
         if (!series) return;
         all.clear();
         all.addAll(d.episodes);

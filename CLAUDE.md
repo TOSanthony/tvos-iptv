@@ -18,8 +18,10 @@ Sister project: TOSanthony/free-my-tv (the tvOS-style home screen); its measurem
 - Sizes are written for 1920×1080 and scaled with `Ui.px` / `Ui.pf` (`Ui.k`). Colors come from `Look`, so light and dark
   stay in step. No allocations in `onDraw`; no network or disk on the UI thread (`Library`, `Images` do it off it).
 - Text is French, written directly in the code.
-- New hosts: the app talks only to the person's own provider (and the logo addresses its list gives) and, for
-  updates, GitHub's releases of this repository (`Updates`). Nothing else.
+- New hosts: the app talks only to the person's own provider (and the logo addresses its list gives), for
+  updates GitHub's releases of this repository (`Updates`) and, with the person's own free key (Réglages > Clé TMDB, `Prefs` "tmdb",
+  never in the repository, the APK or a log), TMDB: `api.tmdb.org` and `image.tmdb.org` (`Tmdb`: poster and summary of a film or
+  series the list gives none for; one search per title, kept 30 days in `DiskCache`). Nothing else.
 - Updates (`Updates`, `UpdateReceiver`): at app start (every 6 h) and from Réglages, the latest release is read; the
   APK is downloaded only from this repository's releases, checked against GitHub's size and SHA-256, must be newer and
   signed with the release key, then Android's installer asks. `RELEASE_CERT` is empty in the source: the CI writes the

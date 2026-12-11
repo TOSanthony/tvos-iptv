@@ -33,6 +33,8 @@ final class PosterCard extends View {
     private String shown = "";
     private String letters = "";
     private String url;
+    /** The entry this card shows now (cards are reused: an answer for another one is dropped). */
+    private Channel cur;
     private Bitmap bmp;
 
     PosterCard(Context c, int w, int h, boolean titled) {
@@ -62,12 +64,14 @@ final class PosterCard extends View {
         letters = initialsOf(name);
         shown = titled ? TextUtils.ellipsize(name, title, Ui.pf(w) - Ui.pf(4), TextUtils.TruncateAt.END).toString() : "";
         url = ch.logo;
+        cur = ch;
         bmp = null;
         if (!isFocused()) {
             setScaleX(1f);
             setScaleY(1f);
             setTranslationZ(0f);
         }
+        final Channel mine = ch;
         if (url != null && url.startsWith("http")) {
             Bitmap b = Images.peek(url);
             if (b != null) {
@@ -80,10 +84,35 @@ final class PosterCard extends View {
                             invalidate();
                         }
                     }
+                }, new Runnable() {
+                    @Override public void run() {
+                        if (cur == mine) fromTmdb(mine);
+                    }
                 });
             }
+        } else if (ch.kind != 0) {
+            fromTmdb(ch);
         }
         invalidate();
+    }
+
+    /** No picture from the playlist: the poster TMDB knows for this title, if the person gave a key. */
+    private void fromTmdb(final Channel ch) {
+        if (!Tmdb.on()) return;
+        Tmdb.find(ch, new Tmdb.Cb() {
+            @Override public void got(final String poster, String overview) {
+                if (poster.isEmpty()) return;
+                Images.load(poster, Ui.px(w), Ui.px(h), new Images.Got() {
+                    @Override public void got(String u, Bitmap b2) {
+                        // Still the same card: a recycled one shows another title now.
+                        if (cur == ch) {
+                            bmp = b2;
+                            invalidate();
+                        }
+                    }
+                });
+            }
+        });
     }
 
     private static String initialsOf(String s) {

@@ -43,8 +43,16 @@ final class Images {
         return CACHE.get(url);
     }
 
-    static void load(final String url, final int maxW, final int maxH, final Got cb) {
-        if (BAD.contains(url) || DiskCache.isBad(url)) return;
+    static void load(String url, int maxW, int maxH, Got cb) {
+        load(url, maxW, maxH, cb, null);
+    }
+
+    /** failed (may be null) runs on the UI thread when the picture can't be had, so a card can look elsewhere. */
+    static void load(final String url, final int maxW, final int maxH, final Got cb, final Runnable failed) {
+        if (BAD.contains(url) || DiskCache.isBad(url)) {
+            if (failed != null) MAIN.post(failed);
+            return;
+        }
         POOL.execute(new Runnable() {
             @Override public void run() {
                 Bitmap b = CACHE.get(url);
@@ -77,7 +85,10 @@ final class Images {
                         DiskCache.markBad(url);
                     }
                 }
-                if (b == null) return;
+                if (b == null) {
+                    if (failed != null) MAIN.post(failed);
+                    return;
+                }
                 final Bitmap got = b;
                 MAIN.post(new Runnable() {
                     @Override public void run() { cb.got(url, got); }

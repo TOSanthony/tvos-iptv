@@ -26,7 +26,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
 
     private final MainActivity act;
     private final LinearLayout menu;
-    private final RowView theme, format, sound, clicks, groupsRow, update, appUpdate, change;
+    private final RowView theme, format, sound, clicks, tmdb, groupsRow, update, appUpdate, change;
     private final LinearLayout groupsBox;
     private final RecyclerView groupsList;
     private List<String> groupNames = new ArrayList<String>();
@@ -49,6 +49,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         format = row("Format des chaînes (Xtream)", "");
         sound = row("Son Dolby / DTS direct", "");
         clicks = row("Sons de navigation", "");
+        tmdb = row("Clé TMDB (affiches manquantes)", "");
         groupsRow = row("Groupes affichés", "");
         update = row("Mettre à jour la liste", "");
         appUpdate = row("Mise à jour de l'application", "");
@@ -58,6 +59,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         menu.addView(format, rowParams());
         menu.addView(sound, rowParams());
         menu.addView(clicks, rowParams());
+        menu.addView(tmdb, rowParams());
         menu.addView(groupsRow, rowParams());
         menu.addView(update, rowParams());
         menu.addView(appUpdate, rowParams());
@@ -110,6 +112,11 @@ final class SettingsScreen extends Pane implements Updates.Listener {
             @Override public void onClick(View v) {
                 Prefs.put("sounds", Click.on() ? "0" : "1");
                 refreshValues();
+            }
+        });
+        tmdb.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                askTmdbKey();
             }
         });
         groupsRow.setOnClickListener(new View.OnClickListener() {
@@ -187,6 +194,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         format.set("Format des chaînes (Xtream)", xt ? ("ts".equals(Prefs.get("ext", "m3u8")) ? "TS" : "M3U8 (HLS)") : "Sans objet");
         sound.set("Son Dolby / DTS direct", "1".equals(Prefs.get("pass", "0")) ? "Oui" : "Non (volume de la box)");
         clicks.set("Sons de navigation", Click.on() ? "Oui" : "Non");
+        tmdb.set("Clé TMDB (affiches manquantes)", Tmdb.key().isEmpty() ? "Non réglée" : "Réglée");
         int hidden = Prefs.hidden(0).size() + Prefs.hidden(1).size() + Prefs.hidden(2).size();
         groupsRow.set("Groupes affichés", hidden == 0 ? "Tous" : hidden + " masqué" + (hidden > 1 ? "s" : ""));
         if (!updating) {
@@ -194,6 +202,44 @@ final class SettingsScreen extends Pane implements Updates.Listener {
             String when = t == 0 ? "" : DateFormat.format("d MMM, HH:mm", new Date(t)).toString();
             update.set("Mettre à jour la liste", when.isEmpty() ? Library.total + " chaînes" : Library.total + " chaînes · " + when);
         }
+    }
+
+    /** The person's own TMDB key, typed here: checked with TMDB, then kept only in the app's private preferences. */
+    private void askTmdbKey() {
+        final android.widget.EditText et = new android.widget.EditText(act);
+        et.setSingleLine(true);
+        et.setHint("Clé TMDB (v3)");
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(act);
+        b.setTitle("Clé TMDB");
+        b.setMessage("Gratuite sur themoviedb.org (Paramètres, puis API). Elle sert à trouver l'affiche et le résumé quand la liste n'en donne pas, et reste sur cette TV.");
+        b.setView(et);
+        b.setPositiveButton("Enregistrer", new android.content.DialogInterface.OnClickListener() {
+            @Override public void onClick(android.content.DialogInterface d, int w) {
+                final String k = et.getText().toString().trim();
+                if (k.isEmpty()) return;
+                Library.background(new Runnable() {
+                    @Override public void run() {
+                        final boolean ok = Tmdb.check(k);
+                        if (ok) Tmdb.setKey(k);
+                        Library.ui(new Runnable() {
+                            @Override public void run() {
+                                android.widget.Toast.makeText(act, ok ? "Clé acceptée" : "Clé refusée par TMDB",
+                                        android.widget.Toast.LENGTH_LONG).show();
+                                refreshValues();
+                            }
+                        });
+                    }
+                });
+            }
+        });
+        b.setNeutralButton("Effacer", new android.content.DialogInterface.OnClickListener() {
+            @Override public void onClick(android.content.DialogInterface d, int w) {
+                Tmdb.setKey("");
+                refreshValues();
+            }
+        });
+        b.setNegativeButton("Annuler", null);
+        b.show();
     }
 
     private void runUpdate() {
