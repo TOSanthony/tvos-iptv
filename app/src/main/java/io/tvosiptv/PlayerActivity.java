@@ -168,6 +168,19 @@ public class PlayerActivity extends Activity {
                             0.65f, 0f, 0f, 0.65f, 0.46f, 0.46f, 0f, 0f, 0.4f, 0f, 0f, 0.4f}));
                     mix.putChannelMixingMatrix(new ChannelMixingMatrix(8, 2, new float[] {
                             0.65f, 0f, 0f, 0.65f, 0.46f, 0.46f, 0f, 0f, 0.28f, 0f, 0f, 0.28f, 0.4f, 0f, 0f, 0.4f}));
+                    // Every other number of channels needs its own matrix too: without one the processor refuses the sound
+                    // (a mono or stereo track, the most common, gave "audio track init failed"). Mono and stereo go as they are.
+                    mix.putChannelMixingMatrix(new ChannelMixingMatrix(1, 1, new float[] {1f}));
+                    mix.putChannelMixingMatrix(new ChannelMixingMatrix(2, 2, new float[] {1f, 0f, 0f, 1f}));
+                    // 3 (FL FR FC), 4 (FL FR BL BR), 5 (FL FR FC BL BR), 7 (FL FR FC LFE BC SL SR) to stereo.
+                    mix.putChannelMixingMatrix(new ChannelMixingMatrix(3, 2, new float[] {
+                            0.7f, 0f, 0f, 0.7f, 0.5f, 0.5f}));
+                    mix.putChannelMixingMatrix(new ChannelMixingMatrix(4, 2, new float[] {
+                            0.7f, 0f, 0f, 0.7f, 0.5f, 0f, 0f, 0.5f}));
+                    mix.putChannelMixingMatrix(new ChannelMixingMatrix(5, 2, new float[] {
+                            0.65f, 0f, 0f, 0.65f, 0.46f, 0.46f, 0.4f, 0f, 0f, 0.4f}));
+                    mix.putChannelMixingMatrix(new ChannelMixingMatrix(7, 2, new float[] {
+                            0.65f, 0f, 0f, 0.65f, 0.46f, 0.46f, 0f, 0f, 0.3f, 0.3f, 0.4f, 0f, 0f, 0.4f}));
                     b.setAudioProcessors(new AudioProcessor[] {mix});
                 }
                 return b.build();
