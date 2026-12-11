@@ -31,6 +31,7 @@ import androidx.media3.common.VideoSize;
 import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.CueGroup;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.DecoderReuseEvaluation;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -87,6 +88,8 @@ public class PlayerActivity extends Activity {
     private int videoW, videoH;
     private float pixelRatio = 1f;
     private boolean failed;
+    /** Automatic new tries of the same video after a network error (providers often refuse the first request). */
+    private int retries;
     private boolean vod;
     private int ticks;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -221,8 +224,27 @@ public class PlayerActivity extends Activity {
             }
 
             @Override public void onPlayerError(PlaybackException e) {
+                int status = 0;
+                if (e.getCause() instanceof HttpDataSource.InvalidResponseCodeException) {
+                    status = ((HttpDataSource.InvalidResponseCodeException) e.getCause()).responseCode;
+                }
+                boolean network = e.errorCode >= 2000 && e.errorCode < 3000;
+                // A network error is tried again twice by itself, except a file that isn't there (404).
+                if (network && status != 404 && retries < 2 && player != null) {
+                    retries++;
+                    overlay.setCenter("Nouvelle tentative…");
+                    handler.postDelayed(new Runnable() {
+                        @Override public void run() {
+                            if (player != null && !failed) player.prepare();
+                        }
+                    }, 2000);
+                    return;
+                }
                 failed = true;
-                overlay.setCenter(vod ? "Cette vidéo ne répond pas. OK pour réessayer." : "Cette chaîne ne répond pas. OK pour réessayer.");
+                // The kind of error (never the address: it holds the account's password), so a failure can be told apart.
+                String why = e.getErrorCodeName().replace("ERROR_CODE_", "") + (status > 0 ? " " + status : "");
+                overlay.setCenter((vod ? "Cette vidéo ne répond pas. OK pour réessayer." : "Cette chaîne ne répond pas. OK pour réessayer.")
+                        + " (" + why + ")");
             }
         });
         play(pos);
@@ -262,6 +284,7 @@ public class PlayerActivity extends Activity {
 
     private void play(int i) {
         failed = false;
+        retries = 0;
         saveNow();
         pos = i;
         Library.zapPos = i;
