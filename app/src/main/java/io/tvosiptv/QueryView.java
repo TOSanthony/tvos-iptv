@@ -45,8 +45,8 @@ final class QueryView extends View {
         int ink = text.isEmpty() ? Look.sub() : Look.text();
         icon.setColor(Look.text());
         float cy = getHeight() / 2f;
-        float r = Ui.pf(15);
-        float cx = Ui.pf(26);
+        float r = Ui.pf(19);
+        float cx = Ui.pf(36);
         c.drawCircle(cx, cy - Ui.pf(4), r, icon);
         c.drawLine(cx + r * 0.7f, cy - Ui.pf(4) + r * 0.7f, cx + r * 1.7f, cy - Ui.pf(4) + r * 1.7f, icon);
         tx.setColor(ink);

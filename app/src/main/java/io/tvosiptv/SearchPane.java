@@ -53,10 +53,11 @@ final class SearchPane extends Pane {
 
         TextView tip = new TextView(a);
         tip.setText("Lecture/Pause : changer de clavier");
-        tip.setTextColor(Look.sub());
-        tip.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(28));
+        tip.setTextColor(Look.text());
+        tip.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(30));
         LayoutParams tp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(90), Gravity.TOP | Gravity.END);
-        tp.rightMargin = Ui.px(90);
+        tp.rightMargin = Ui.px(113);
+        tp.topMargin = Ui.px(14);
         tip.setGravity(Gravity.CENTER_VERTICAL);
         addView(tip, tp);
 
@@ -65,7 +66,7 @@ final class SearchPane extends Pane {
         keys.setGravity(Gravity.CENTER_VERTICAL);
         keys.setClipChildren(false);
         LayoutParams kp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(70), Gravity.TOP);
-        kp.topMargin = Ui.px(100);
+        kp.topMargin = Ui.px(126);
         addView(keys, kp);
         buildKeys();
 
@@ -74,7 +75,7 @@ final class SearchPane extends Pane {
         LayoutParams rp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.px(2)), Gravity.TOP);
         rp.leftMargin = Ui.px(90);
         rp.rightMargin = Ui.px(90);
-        rp.topMargin = Ui.px(186);
+        rp.topMargin = Ui.px(245);
         addView(rule, rp);
 
         grid = new RecyclerView(a);
@@ -91,7 +92,7 @@ final class SearchPane extends Pane {
         });
         grid.setAdapter(results);
         LayoutParams gp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        gp.topMargin = Ui.px(194);
+        gp.topMargin = Ui.px(254);
         addView(grid, gp);
 
         note = new TextView(a);
@@ -112,16 +113,16 @@ final class SearchPane extends Pane {
      * hides the keys left over, since taking the focused key out of the screen would send the focus to the first tab.
      */
     private void buildKeys() {
-        keys.setPadding(Ui.px(60), 0, Ui.px(60), 0);
-        keys.addView(key("123", KeyView.WORD), spaced());
-        keys.addView(key("ESPACE", KeyView.WORD), spaced());
-        for (int i = 0; i < LETTERS.length(); i++) keys.addView(key(String.valueOf(LETTERS.charAt(i)), KeyView.LETTER), spaced());
-        keys.addView(key("", KeyView.DELETE), spaced());
+        keys.setPadding(Ui.px(135), 0, 0, 0);
+        keys.addView(key("123", KeyView.WORD), spaced(17));
+        keys.addView(key("ESPACE", KeyView.WORD), spaced(27));
+        for (int i = 0; i < LETTERS.length(); i++) keys.addView(key(String.valueOf(LETTERS.charAt(i)), KeyView.LETTER), spaced(0));
+        keys.addView(key("", KeyView.DELETE), spaced(0));
     }
 
-    private static LinearLayout.LayoutParams spaced() {
+    private static LinearLayout.LayoutParams spaced(float gap) {
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        l.rightMargin = Ui.px(4);
+        l.rightMargin = Ui.px(gap);
         return l;
     }
 

@@ -29,7 +29,7 @@ final class KeyView extends View {
         setClickable(true);
         tx.setTextAlign(Paint.Align.CENTER);
         tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        tx.setTextSize(Ui.pf(type == LETTER ? 46 : 26));
+        tx.setTextSize(Ui.pf(type == LETTER ? 46 : 22));
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeWidth(Ui.pf(5));
@@ -42,8 +42,9 @@ final class KeyView extends View {
         invalidate();
     }
 
+    /** Sizes taken from tvOS's keyboard at 1920×1080: letters 51.5 wide, the small keys 36 to 40 high. */
     @Override protected void onMeasure(int w, int h) {
-        int width = type == LETTER ? 46 : type == DELETE ? 76 : label.length() > 3 ? 130 : 84;
+        float width = type == LETTER ? 51.5f : type == DELETE ? 48 : label.length() > 3 ? 92 : 65;
         setMeasuredDimension(Ui.px(width), Ui.px(66));
     }
 
@@ -54,30 +55,31 @@ final class KeyView extends View {
 
     @Override protected void onDraw(Canvas c) {
         boolean f = isFocused();
-        float rad = Ui.pf(type == LETTER ? 20 : 12);
         float w = getWidth();
         float h = getHeight();
+        float rad = Ui.pf(type == LETTER ? 22 : 8);
         int ink = f ? Look.focusText() : Look.text();
+        // The small keys are a grey plate; focused, any key becomes a white pill.
+        float plate = Ui.pf(type == DELETE ? 40 : 36);
         if (f) {
             bg.setColor(Look.focusFill());
-            r.set(0, 0, w, h);
+            r.set(0, type == LETTER ? 0 : (h - Ui.pf(50)) / 2f, w, type == LETTER ? h : (h + Ui.pf(50)) / 2f);
             c.drawRoundRect(r, rad, rad, bg);
         } else if (type != LETTER) {
-            bg.setColor(Look.row());
-            r.set(0, Ui.pf(8), w, h - Ui.pf(8));
+            bg.setColor(Look.pill());
+            r.set(0, (h - plate) / 2f, w, (h + plate) / 2f);
             c.drawRoundRect(r, rad, rad, bg);
         }
         if (type == DELETE) {
-            line.setColor(ink);
+            line.setColor(f ? ink : Look.pillText());
             float cx = w / 2f;
             float cy = h / 2f;
-            float d = Ui.pf(9);
+            float d = Ui.pf(8);
             c.drawLine(cx - d, cy - d, cx + d, cy + d, line);
             c.drawLine(cx - d, cy + d, cx + d, cy - d, line);
             return;
         }
-        tx.setColor(f ? ink : type == LETTER ? Look.sub() : Look.text());
-        if (f || type == LETTER) tx.setColor(f ? ink : Look.text());
+        tx.setColor(f ? ink : type == LETTER ? Look.sub() : Look.pillText());
         c.drawText(label, w / 2f, h / 2f - (tx.descent() + tx.ascent()) / 2f, tx);
     }
 }
