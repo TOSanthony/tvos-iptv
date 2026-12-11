@@ -50,14 +50,10 @@ final class SearchPane extends Pane {
         qp.leftMargin = Ui.px(90);
         addView(query, qp);
 
-        TextView tip = new TextView(a);
-        tip.setText("Lecture/Pause : changer de clavier");
-        tip.setTextColor(Look.text());
-        tip.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(30));
-        LayoutParams tp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(90), Gravity.TOP | Gravity.END);
+        TipView tip = new TipView(a);
+        LayoutParams tp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
         tp.rightMargin = Ui.px(113);
-        tp.topMargin = Ui.px(14);
-        tip.setGravity(Gravity.CENTER_VERTICAL);
+        tp.topMargin = Ui.px(39);
         addView(tip, tp);
 
         keys = new LinearLayout(a);
