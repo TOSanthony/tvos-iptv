@@ -259,6 +259,10 @@ public class PlayerActivity extends Activity {
         String url = list.get(pos).url;
         if (d > 0 && p > d * 0.95) Resume.set(url, -1L);
         else Resume.set(url, p < 10000 ? 0L : p);
+        // For the Accueil tab: the film itself, or the series with the episode the person is in.
+        Channel cur = list.get(pos);
+        boolean ep = cur.kind == 2 && Library.detail != null && Library.detail.kind == 2;
+        History.vod(ep ? Library.detail : cur, ep ? cur.name : "", p, d);
     }
 
     private void seek(long by) {
@@ -290,6 +294,7 @@ public class PlayerActivity extends Activity {
         Library.zapPos = i;
         Channel c = list.get(i);
         vod = c.kind != 0;
+        if (!vod) History.live(c);
         overlay.setVod(vod);
         overlay.setCaption("");
         closeControls(false);

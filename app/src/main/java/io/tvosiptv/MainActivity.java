@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         Updates.autoCheck(this);
+        if (screen instanceof HomeScreen) ((HomeScreen) screen).refreshHome();
     }
 
     void showHome(int tab) {

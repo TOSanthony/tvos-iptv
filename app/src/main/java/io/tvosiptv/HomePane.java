@@ -1,0 +1,263 @@
+package io.tvosiptv;
+
+import android.content.Intent;
+import android.graphics.Rect;
+import android.graphics.Typeface;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The Accueil tab: the films and series the person is in the middle of (OK plays a film from where they stopped, opens a series
+ * at its episode), and the channels watched last (OK plays it, Up/Down zap in its group).
+ */
+final class HomePane extends Pane {
+    private final MainActivity act;
+    private final TextView resumeTitle;
+    private final TextView liveTitle;
+    private final TextView empty;
+    private final RecyclerView resumeRv;
+    private final RecyclerView liveRv;
+    private final ResumeAdapter resumeAd = new ResumeAdapter();
+    private final LiveAdapter liveAd = new LiveAdapter();
+    private List<History.Entry> resume = new ArrayList<History.Entry>();
+    private List<History.Entry> recents = new ArrayList<History.Entry>();
+    private String shown = null;
+
+    HomePane(MainActivity a) {
+        super(a);
+        act = a;
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setClipChildren(false);
+
+        resumeTitle = title("Reprendre la lecture");
+        col.addView(resumeTitle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        resumeRv = row(resumeAd);
+        col.addView(resumeRv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                Ui.px(PosterCard.H + PosterCard.T + 70)));
+
+        liveTitle = title("Chaînes récentes");
+        LinearLayout.LayoutParams lt = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lt.topMargin = Ui.px(10);
+        col.addView(liveTitle, lt);
+        liveRv = row(liveAd);
+        col.addView(liveRv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                Ui.px(ChannelCard.H + ChannelCard.T + 70)));
+        addView(col, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        empty = new TextView(a);
+        empty.setText("Rien à reprendre pour l'instant.\nLancez un film, une série ou une chaîne : ils s'afficheront ici.");
+        empty.setGravity(Gravity.CENTER);
+        empty.setTextColor(Look.sub());
+        empty.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(32));
+        addView(empty, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+
+        reload();
+    }
+
+    private TextView title(String text) {
+        TextView t = new TextView(getContext());
+        t.setText(text);
+        t.setTextColor(Look.text());
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(38));
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setPadding(Ui.px(90), Ui.px(8), 0, 0);
+        return t;
+    }
+
+    private RecyclerView row(RecyclerView.Adapter adapter) {
+        RecyclerView rv = new RecyclerView(getContext());
+        rv.setLayoutManager(new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false));
+        rv.setClipToPadding(false);
+        // The cards lift when focused: room above and below, nothing cut.
+        rv.setClipChildren(false);
+        rv.setItemAnimator(null);
+        rv.setFocusable(false);
+        rv.setPadding(Ui.px(90), Ui.px(30), Ui.px(90), Ui.px(30));
+        rv.addItemDecoration(new RecyclerView.ItemDecoration() {
+            @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State s) {
+                out.set(0, 0, Ui.px(28), 0);
+            }
+        });
+        rv.setAdapter(adapter);
+        return rv;
+    }
+
+    @Override void onShow() {
+        reload();
+    }
+
+    /** Reads what was watched; the rows change only when it did, so the focus stays where it is. */
+    private void reload() {
+        List<History.Entry> r = History.vod();
+        List<History.Entry> l = History.live();
+        String key = signature(r) + "|" + signature(l);
+        if (key.equals(shown)) return;
+        shown = key;
+        resume = r;
+        recents = l;
+        resumeAd.notifyDataSetChanged();
+        liveAd.notifyDataSetChanged();
+        int v = r.isEmpty() ? View.GONE : View.VISIBLE;
+        resumeTitle.setVisibility(v);
+        resumeRv.setVisibility(v);
+        v = l.isEmpty() ? View.GONE : View.VISIBLE;
+        liveTitle.setVisibility(v);
+        liveRv.setVisibility(v);
+        empty.setVisibility(r.isEmpty() && l.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private static String signature(List<History.Entry> l) {
+        StringBuilder b = new StringBuilder();
+        for (History.Entry e : l) b.append(e.url).append(':').append(e.pos).append(';');
+        return b.toString();
+    }
+
+    private RecyclerView firstRow() {
+        if (!resume.isEmpty()) return resumeRv;
+        return recents.isEmpty() ? null : liveRv;
+    }
+
+    @Override View downTarget() {
+        RecyclerView r = firstRow();
+        if (r == null) return null;
+        RecyclerView.ViewHolder vh = r.findViewHolderForAdapterPosition(0);
+        return vh == null ? null : vh.itemView;
+    }
+
+    @Override void enter() {
+        View t = downTarget();
+        if (t != null) t.requestFocus();
+    }
+
+    /** Up from the first row goes to the tabs. */
+    @Override boolean topEdge(View focused) {
+        RecyclerView r = firstRow();
+        return r != null && focused.getParent() == r;
+    }
+
+    private void openVod(History.Entry e) {
+        Channel ch = e.channel();
+        if (e.kind == 1) {
+            List<Channel> one = new ArrayList<Channel>();
+            one.add(ch);
+            Library.zapList = one;
+            Library.zapPos = 0;
+            act.startActivity(new Intent(act, PlayerActivity.class));
+        } else {
+            // A series: its page picks the episode to go on with.
+            Library.detail = ch;
+            act.startActivity(new Intent(act, DetailActivity.class));
+        }
+    }
+
+    private void openLive(History.Entry e) {
+        Channel ch = e.channel();
+        List<Channel> group = Library.live.get(ch.group);
+        List<Channel> zap = new ArrayList<Channel>();
+        int at = 0;
+        if (group != null) {
+            for (int i = 0; i < group.size(); i++) {
+                if (group.get(i).url.equals(ch.url)) {
+                    zap = group;
+                    at = i;
+                    break;
+                }
+            }
+        }
+        if (zap.isEmpty()) zap.add(ch);
+        Library.zapList = zap;
+        Library.zapPos = at;
+        act.startActivity(new Intent(act, PlayerActivity.class));
+    }
+
+    /** The ends of a row keep the focus. */
+    private static View.OnKeyListener ends(final RecyclerView.ViewHolder h, final RecyclerView.Adapter a) {
+        return new View.OnKeyListener() {
+            @Override public boolean onKey(View v, int code, KeyEvent e) {
+                int p = h.getBindingAdapterPosition();
+                return (code == KeyEvent.KEYCODE_DPAD_LEFT && p == 0)
+                        || (code == KeyEvent.KEYCODE_DPAD_RIGHT && p == a.getItemCount() - 1);
+            }
+        };
+    }
+
+    private final class ResumeAdapter extends RecyclerView.Adapter<ResumeAdapter.VH> {
+        final class VH extends RecyclerView.ViewHolder {
+            final PosterCard card;
+
+            VH(PosterCard c) {
+                super(c);
+                card = c;
+            }
+        }
+
+        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
+            PosterCard c = new PosterCard(parent.getContext(), PosterCard.W, PosterCard.H, true);
+            c.setLayoutParams(new RecyclerView.LayoutParams(Ui.px(PosterCard.W), Ui.px(PosterCard.H + PosterCard.T)));
+            final VH h = new VH(c);
+            c.setOnKeyListener(ends(h, this));
+            c.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    int p = h.getBindingAdapterPosition();
+                    if (p != RecyclerView.NO_POSITION && p < resume.size()) openVod(resume.get(p));
+                }
+            });
+            return h;
+        }
+
+        @Override public void onBindViewHolder(VH h, int pos) {
+            History.Entry e = resume.get(pos);
+            h.card.bind(e.channel());
+            h.card.setProgress(e.progress());
+        }
+
+        @Override public int getItemCount() {
+            return resume.size();
+        }
+    }
+
+    private final class LiveAdapter extends RecyclerView.Adapter<LiveAdapter.VH> {
+        final class VH extends RecyclerView.ViewHolder {
+            final ChannelCard card;
+
+            VH(ChannelCard c) {
+                super(c);
+                card = c;
+            }
+        }
+
+        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
+            ChannelCard c = new ChannelCard(parent.getContext());
+            c.setLayoutParams(new RecyclerView.LayoutParams(Ui.px(ChannelCard.W), Ui.px(ChannelCard.H + ChannelCard.T)));
+            final VH h = new VH(c);
+            c.setOnKeyListener(ends(h, this));
+            c.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    int p = h.getBindingAdapterPosition();
+                    if (p != RecyclerView.NO_POSITION && p < recents.size()) openLive(recents.get(p));
+                }
+            });
+            return h;
+        }
+
+        @Override public void onBindViewHolder(VH h, int pos) {
+            h.card.bind(recents.get(pos).channel());
+        }
+
+        @Override public int getItemCount() {
+            return recents.size();
+        }
+    }
+}

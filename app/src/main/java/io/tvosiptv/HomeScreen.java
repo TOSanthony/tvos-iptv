@@ -9,7 +9,7 @@ import android.widget.LinearLayout;
 
 /** The home screen: the tab capsule at the top, and the tab's pane below. */
 final class HomeScreen extends FrameLayout implements MainActivity.Back {
-    private static final String[] NAMES = {"TV", "Films", "Séries", "Rechercher", "Réglages"};
+    private static final String[] NAMES = {"Accueil", "TV", "Films", "Séries", "Rechercher", "Réglages"};
 
     private final MainActivity act;
     private final LinearLayout bar;
@@ -106,12 +106,18 @@ final class HomeScreen extends FrameLayout implements MainActivity.Back {
         Library.changed = null;
     }
 
+    /** Back from the player: the Accueil tab shows what was just watched (the other tabs keep their place). */
+    void refreshHome() {
+        if (tab >= 0 && panes[tab] instanceof HomePane) panes[tab].onShow();
+    }
+
     private Pane pane(int i) {
         if (panes[i] == null) {
-            if (i == 0) panes[i] = new LiveScreen(act);
-            else if (i == 1) panes[i] = new VodPane(act, 1);
-            else if (i == 2) panes[i] = new VodPane(act, 2);
-            else if (i == 3) panes[i] = new SearchPane(act);
+            if (i == 0) panes[i] = new HomePane(act);
+            else if (i == 1) panes[i] = new LiveScreen(act);
+            else if (i == 2) panes[i] = new VodPane(act, 1);
+            else if (i == 3) panes[i] = new VodPane(act, 2);
+            else if (i == 4) panes[i] = new SearchPane(act);
             else panes[i] = new SettingsScreen(act);
         }
         return panes[i];

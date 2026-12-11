@@ -36,8 +36,12 @@ Sister project: TOSanthony/free-my-tv (the tvOS-style home screen); its measurem
 
 ## Layout
 
-- `MainActivity` shows `LoginScreen` (first run, or "Changer de playlist") or `HomeScreen` (tabs TV, Films, Séries,
-  Rechercher, Réglages). Each tab is a `Pane`: `LiveScreen` (group chips + 5-column grid of `ChannelCard`), `VodPane` (Films and
+- `MainActivity` shows `LoginScreen` (first run, or "Changer de playlist") or `HomeScreen` (tabs Accueil, TV, Films, Séries,
+  Rechercher, Réglages). Each tab is a `Pane`: `HomePane` (Accueil: "Reprendre la lecture", a row of `PosterCard` with a progress bar for the
+  films and series being watched, then "Chaînes récentes"; fed by `History`, small JSON lists in the private preferences: `PlayerActivity` records
+  a live channel at `play` and a film or the series (`Library.detail`) with its episode and position in `saveNow`; a film seen to the end
+  leaves; OK plays a film from where it stopped, opens a series' page, plays a channel zapping in its group; `MainActivity.onStart` calls
+  `HomeScreen.refreshHome`), `LiveScreen` (group chips + 5-column grid of `ChannelCard`), `VodPane` (Films and
   Séries, as tvOS's library: `CategoryView` list on the left, 5-column grid of `PosterCard` on the right; OK on a tab, or Down, goes
   into the list, the category under the focus is shown at once, OK goes to the grid, OK on a poster opens `DetailActivity`; Back goes grid → list → tabs;
   `Pane.enter()` / `Pane.topEdge()` do the tab ↔ pane focus), `SearchPane` (Rechercher, tvOS-style: `QueryView` text, a row of `KeyView` keys (123 switches to digits, also Play/Pause), then films and series (never TV, never the groups switched off)

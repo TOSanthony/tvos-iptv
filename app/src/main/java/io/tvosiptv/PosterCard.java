@@ -36,6 +36,11 @@ final class PosterCard extends View {
     /** The entry this card shows now (cards are reused: an answer for another one is dropped). */
     private Channel cur;
     private Bitmap bmp;
+    /** How far the person is in the film or episode, 0 to 1 (0: no bar). */
+    private float progress;
+    private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint done = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF bar = new RectF();
 
     PosterCard(Context c, int w, int h, boolean titled) {
         super(c);
@@ -65,6 +70,7 @@ final class PosterCard extends View {
         shown = titled ? TextUtils.ellipsize(name, title, Ui.pf(w) - Ui.pf(4), TextUtils.TruncateAt.END).toString() : "";
         url = ch.logo;
         cur = ch;
+        progress = 0f;
         bmp = null;
         if (!isFocused()) {
             setScaleX(1f);
@@ -115,6 +121,12 @@ final class PosterCard extends View {
         });
     }
 
+    /** A thin bar at the bottom of the poster (Accueil: films and series being watched). */
+    void setProgress(float p) {
+        progress = p;
+        invalidate();
+    }
+
     private static String initialsOf(String s) {
         StringBuilder b = new StringBuilder();
         for (String w : s.split("[^\\p{L}\\p{N}]+")) {
@@ -163,6 +175,16 @@ final class PosterCard extends View {
             c.restore();
         } else {
             c.drawText(letters, cw / 2f, ch / 2f - (initials.descent() + initials.ascent()) / 2f, initials);
+        }
+        if (progress > 0.01f && progress < 0.97f) {
+            float m = Ui.pf(14);
+            float bh = Ui.pf(8);
+            track.setColor(0x99000000);
+            done.setColor(0xFFFFFFFF);
+            bar.set(m, ch - m - bh, cw - m, ch - m);
+            c.drawRoundRect(bar, bh / 2f, bh / 2f, track);
+            bar.right = m + (cw - 2f * m) * progress;
+            c.drawRoundRect(bar, bh / 2f, bh / 2f, done);
         }
         if (titled) {
             title.setColor(isFocused() ? Look.text() : Look.sub());

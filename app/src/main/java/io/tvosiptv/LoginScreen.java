@@ -199,7 +199,7 @@ final class LoginScreen extends FrameLayout implements MainActivity.Back {
         Library.refresh(act, s, new Library.Done() {
             @Override public void done(String error) {
                 busy = false;
-                if (error == null) act.showHome(0);
+                if (error == null) act.showHome(1);
                 else fail(error);
             }
         });
@@ -208,7 +208,7 @@ final class LoginScreen extends FrameLayout implements MainActivity.Back {
     @Override public boolean onBack() {
         // Signed in before: Back returns to the home screen instead of closing the app.
         if (Prefs.hasSource() && !busy) {
-            act.showHome(4);
+            act.showHome(5);
             return true;
         }
         return false;
