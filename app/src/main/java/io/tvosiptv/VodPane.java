@@ -152,6 +152,16 @@ final class VodPane extends Pane {
         }
     }
 
+    private void focusPoster(final int pos) {
+        grid.scrollToPosition(pos);
+        grid.post(new Runnable() {
+            @Override public void run() {
+                RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(pos);
+                if (vh != null) vh.itemView.requestFocus();
+            }
+        });
+    }
+
     /** The focus goes to the first poster, once the grid has been laid out with the category's posters. */
     private void focusGrid() {
         grid.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
@@ -277,6 +287,16 @@ final class VodPane extends Pane {
                 @Override public boolean onKey(View v, int code, KeyEvent e) {
                     // Up on the first row stays on the grid: the way to the tabs is through the list (or Back).
                     if (code == KeyEvent.KEYCODE_DPAD_UP && h.getBindingAdapterPosition() < COLUMNS) return true;
+                    // Down on the last row stays on the grid (Android would pick a category of the list); under a
+                    // column that a shorter last row doesn't have, it goes to that row's last poster.
+                    if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        int p = h.getBindingAdapterPosition();
+                        int n = items.size();
+                        if (p != RecyclerView.NO_POSITION && p + COLUMNS >= n) {
+                            if (e.getAction() == KeyEvent.ACTION_DOWN && p / COLUMNS < (n - 1) / COLUMNS) focusPoster(n - 1);
+                            return true;
+                        }
+                    }
                     // Left on the first column goes back to the list, on the category being shown.
                     if (code == KeyEvent.KEYCODE_DPAD_LEFT && h.getBindingAdapterPosition() % COLUMNS == 0) {
                         if (e.getAction() == KeyEvent.ACTION_DOWN) focusList();
