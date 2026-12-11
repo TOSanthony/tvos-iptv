@@ -319,9 +319,10 @@ final class ZapOverlay extends View {
             float rowTop = top + Ui.pf(76 + 74 * k);
             boolean on = i == pSel;
             if (on) {
-                r.set(right - pw - Ui.pf(10), rowTop, right + Ui.pf(10), rowTop + Ui.pf(74));
+                // Inside the panel, with a margin all round: the selector never goes past its edge.
+                r.set(right - pw + Ui.pf(12), rowTop + Ui.pf(2), right - Ui.pf(12), rowTop + Ui.pf(72));
                 bg.setColor(0xFFFFFFFF);
-                c.drawRoundRect(r, Ui.pf(36), Ui.pf(36), bg);
+                c.drawRoundRect(r, Ui.pf(34), Ui.pf(34), bg);
             }
             tx.setTextAlign(Paint.Align.LEFT);
             tx.setTextSize(Ui.pf(34));
@@ -329,7 +330,7 @@ final class ZapOverlay extends View {
             int rowInk = on ? 0xFF1C1C1E : ink;
             tx.setColor(rowInk);
             String label = TextUtils.ellipsize(pItems[i], tx, pw - Ui.pf(120), TextUtils.TruncateAt.END).toString();
-            c.drawText(label, on ? x0 - Ui.pf(4) : x0, rowTop + Ui.pf(48), tx);
+            c.drawText(label, x0, rowTop + Ui.pf(48), tx);
             if (pChecked[i]) {
                 c.save();
                 c.translate(x1 - Ui.pf(34), rowTop + Ui.pf(38));
