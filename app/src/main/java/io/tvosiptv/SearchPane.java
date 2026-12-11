@@ -252,7 +252,7 @@ final class SearchPane extends Pane {
 
     private static boolean matches(Channel c, String[] words) {
         if (c.name == null) return false;
-        String n = c.name.toLowerCase(Locale.ROOT);
+        String n = c.lower();
         for (String w : words) if (!n.contains(w)) return false;
         return true;
     }

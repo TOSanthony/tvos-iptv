@@ -37,6 +37,8 @@ final class Library {
     /** Live channels by group, in the order the playlist lists them. */
     static volatile Map<String, List<Channel>> live = new LinkedHashMap<String, List<Channel>>();
     static volatile int total = 0;
+    /** The saved playlist was read (or there is none): the screens can be built. */
+    static volatile boolean ready = false;
     /** Movies and series by category, as the playlist lists them. */
     static volatile Map<String, List<Channel>> movies = new LinkedHashMap<String, List<Channel>>();
     static volatile Map<String, List<Channel>> shows = new LinkedHashMap<String, List<Channel>>();
@@ -71,7 +73,10 @@ final class Library {
 
     static void load(Context c) {
         File f = file(c);
-        if (!f.exists()) return;
+        if (!f.exists()) {
+            ready = true;
+            return;
+        }
         try {
             BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"), 1 << 16);
             List<Channel> list = new ArrayList<Channel>();
@@ -86,11 +91,13 @@ final class Library {
                 r.close();
             }
             set(list);
+            ready = true;
         } catch (IOException e) {
             // A damaged cache is just read again from the server.
         } catch (NumberFormatException e) {
             // Same.
         }
+        ready = true;
     }
 
     private static String clean(String s) {

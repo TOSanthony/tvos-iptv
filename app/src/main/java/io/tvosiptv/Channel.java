@@ -8,6 +8,7 @@ final class Channel {
     final String url;
     final String epgId;
     final int kind;
+    private volatile String lower;
 
     Channel(String name, String group, String logo, String url, String epgId, int kind) {
         this.name = name;
@@ -16,5 +17,15 @@ final class Channel {
         this.url = url;
         this.epgId = epgId;
         this.kind = kind;
+    }
+
+    /** The name in lower case, made once (the search looks at every film and series on each key). */
+    String lower() {
+        String l = lower;
+        if (l == null) {
+            l = (name == null ? "" : name).toLowerCase(java.util.Locale.ROOT);
+            lower = l;
+        }
+        return l;
     }
 }

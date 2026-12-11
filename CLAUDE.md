@@ -60,6 +60,11 @@ Sister project: TOSanthony/free-my-tv (the tvOS-style home screen); its measurem
 - Sounds: `Click` is Free My TV's launcher click (a synthesized "tock" in a SoundPool, on its own thread): `HomeScreen` plays
   it when the focus moves and on OK; never in the player. Réglages "Sons de navigation" (`sounds`, on by default).
 
+- Speed: the saved playlist is read off the UI thread (`Library.ready`, "Chargement…" until `MainActivity` can build the home screen).
+  `Images` keeps on the TV a light copy (at most 400x600, JPEG or PNG when transparent), brings the memory copy down to the card's
+  size, decodes on background-priority threads, and `warm` fetches the two rows below a grid's first poster one at a time after
+  what is on screen. Grid cards set their listeners once (`onCreateViewHolder`), not at every bind. `Channel.lower()` serves the search.
+
 - Fewer requests to the provider (bans): `DiskCache` keeps pictures (`Images`, 150 MB, oldest out, a failed one is not asked again for a day)
   and film/series pages (`Http.cached`, 7 days, the old copy is used when the server fails) in the app's cache folder, named by a
   hash of the address (never the address: it holds the password). The playlist itself is `channels.tsv`, refreshed only on request.

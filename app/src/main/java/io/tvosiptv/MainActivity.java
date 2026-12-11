@@ -20,13 +20,35 @@ public class MainActivity extends Activity {
         Prefs.init(this);
         Ui.init(this);
         Look.apply(this);
-        Library.load(this);
         Updates.init(this);
         root = new FrameLayout(this);
         root.setClipChildren(false);
         setContentView(root);
-        if (Prefs.hasSource()) showHome(0);
-        else showLogin();
+        if (!Prefs.hasSource()) {
+            showLogin();
+        } else if (Library.ready) {
+            showHome(0);
+        } else {
+            // The saved playlist can be long: it is read off the UI thread, and the home screen is built when it is in.
+            android.widget.TextView wait = new android.widget.TextView(this);
+            wait.setText("Chargement…");
+            wait.setTextColor(Look.sub());
+            wait.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Ui.pf(32));
+            wait.setGravity(android.view.Gravity.CENTER);
+            root.setBackgroundColor(Look.bg());
+            root.addView(wait, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            final MainActivity me = this;
+            Library.background(new Runnable() {
+                @Override public void run() {
+                    Library.load(me);
+                    Library.ui(new Runnable() {
+                        @Override public void run() {
+                            if (!isDestroyed() && screen == null) showHome(0);
+                        }
+                    });
+                }
+            });
+        }
     }
 
     @Override protected void onStart() {

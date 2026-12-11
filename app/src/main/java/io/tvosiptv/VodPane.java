@@ -67,6 +67,7 @@ final class VodPane extends Pane {
         // Clipped to its own bounds: scrolled up, the posters must not slide over the tabs.
         grid.setClipChildren(true);
         grid.setItemAnimator(null);
+        grid.setItemViewCacheSize(COLUMNS * 4);
         grid.setFocusable(false);
         grid.setPadding(Ui.px(30), Ui.px(30), Ui.px(40), Ui.px(60));
         grid.addItemDecoration(new RecyclerView.ItemDecoration() {
@@ -281,12 +282,9 @@ final class VodPane extends Pane {
         @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
             PosterCard c = new PosterCard(parent.getContext(), PosterCard.W, PosterCard.H, true);
             c.setLayoutParams(new RecyclerView.LayoutParams(Ui.px(PosterCard.W), Ui.px(PosterCard.H + PosterCard.T)));
-            return new VH(c);
-        }
-
-        @Override public void onBindViewHolder(final VH h, int pos) {
-            h.card.bind(items.get(pos));
-            h.card.setOnKeyListener(new View.OnKeyListener() {
+            final VH h = new VH(c);
+            // Set once per card, not at every bind: scrolling makes no objects.
+            c.setOnKeyListener(new View.OnKeyListener() {
                 @Override public boolean onKey(View v, int code, KeyEvent e) {
                     // Up on the first row stays on the grid: the way to the tabs is through the list (or Back).
                     if (code == KeyEvent.KEYCODE_DPAD_UP && h.getBindingAdapterPosition() < COLUMNS) return true;
@@ -308,12 +306,25 @@ final class VodPane extends Pane {
                     return false;
                 }
             });
-            h.card.setOnClickListener(new View.OnClickListener() {
+            c.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     int p = h.getBindingAdapterPosition();
                     if (p != RecyclerView.NO_POSITION) open(items.get(p));
                 }
             });
+            return h;
+        }
+
+        @Override public void onBindViewHolder(final VH h, int pos) {
+            h.card.bind(items.get(pos));
+            // The first poster of a row asks for the two rows below it, so they are there when the person gets to them.
+            if (pos % COLUMNS == 0) {
+                int end = Math.min(items.size(), pos + COLUMNS * 3);
+                for (int i = pos + COLUMNS; i < end; i++) {
+                    Channel n = items.get(i);
+                    Images.warm(n.logo, Ui.px(PosterCard.W), Ui.px(PosterCard.H));
+                }
+            }
         }
 
         @Override public int getItemCount() {
