@@ -18,7 +18,7 @@ final class KeyView extends View {
     private final Paint tx = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
-    final String label;
+    String label;
     final int type;
 
     KeyView(Context c, String label, int type) {
@@ -33,6 +33,13 @@ final class KeyView extends View {
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeWidth(Ui.pf(5));
+    }
+
+    void setLabel(String s) {
+        if (s.equals(label)) return;
+        label = s;
+        requestLayout();
+        invalidate();
     }
 
     @Override protected void onMeasure(int w, int h) {

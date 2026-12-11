@@ -104,14 +104,18 @@ final class SearchPane extends Pane {
         addView(note, np);
     }
 
-    /** The row of keys: 123 and space, the letters (or the digits), delete. Plays the part of tvOS's keyboard. */
+    private static final String LETTERS = "abcdefghijklmnopqrstuvwxyz";
+    private static final String DIGITS = "0123456789.-'&";
+
+    /**
+     * The row of keys: 123 and space, 26 letter keys, delete. Built once: switching to digits only changes the labels and
+     * hides the keys left over, since taking the focused key out of the screen would send the focus to the first tab.
+     */
     private void buildKeys() {
-        keys.removeAllViews();
         keys.setPadding(Ui.px(90), 0, Ui.px(90), 0);
-        keys.addView(key(digits ? "ABC" : "123", KeyView.WORD), spaced());
+        keys.addView(key("123", KeyView.WORD), spaced());
         keys.addView(key("ESPACE", KeyView.WORD), spaced());
-        String set = digits ? "0123456789.-'&" : "abcdefghijklmnopqrstuvwxyz";
-        for (int i = 0; i < set.length(); i++) keys.addView(key(String.valueOf(set.charAt(i)), KeyView.LETTER), spaced());
+        for (int i = 0; i < LETTERS.length(); i++) keys.addView(key(String.valueOf(LETTERS.charAt(i)), KeyView.LETTER), spaced());
         keys.addView(key("", KeyView.DELETE), spaced());
     }
 
@@ -161,11 +165,21 @@ final class SearchPane extends Pane {
         changed();
     }
 
-    /** Letters or digits; the focus goes back to the key that switches. */
+    /** Letters or digits. The focus goes to the key that switches first, which stays on screen. */
     private void switchKeyboard() {
         digits = !digits;
-        buildKeys();
         keys.getChildAt(0).requestFocus();
+        ((KeyView) keys.getChildAt(0)).setLabel(digits ? "ABC" : "123");
+        String set = digits ? DIGITS : LETTERS;
+        for (int i = 0; i < LETTERS.length(); i++) {
+            KeyView k = (KeyView) keys.getChildAt(2 + i);
+            if (i < set.length()) {
+                k.setLabel(String.valueOf(set.charAt(i)));
+                k.setVisibility(View.VISIBLE);
+            } else {
+                k.setVisibility(View.GONE);
+            }
+        }
     }
 
     private void changed() {
