@@ -111,16 +111,31 @@ final class VodPane extends Pane {
     }
 
     private void showCategory() {
+        updateGrid();
+        markSelected();
+    }
+
+    private void updateGrid() {
         List<Channel> l = null;
         if (sel < names.size()) l = data.get(names.get(sel));
         posters.setItems(l == null ? new ArrayList<Channel>() : l);
         grid.scrollToPosition(0);
+    }
+
+    /** The category being shown is grey while the focus is elsewhere (in the grid); on the list the focus is the only mark. */
+    private void markSelected() {
         for (int i = 0; i < list.getChildCount(); i++) {
             View v = list.getChildAt(i);
             int p = list.getChildAdapterPosition(v);
             if (v instanceof CategoryView && p != RecyclerView.NO_POSITION) ((CategoryView) v).setOn(p == sel);
         }
     }
+
+    private final Runnable gridRun = new Runnable() {
+        @Override public void run() {
+            updateGrid();
+        }
+    };
 
     /** The focus goes to the category being shown. */
     private void focusList() {
@@ -197,6 +212,17 @@ final class VodPane extends Pane {
 
         @Override public void onBindViewHolder(final VH h, int pos) {
             h.view.set(names.get(pos), pos == sel);
+            h.view.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                @Override public void onFocusChange(View v, boolean has) {
+                    // One selector: the category under the focus is the one shown (the grid follows a moment later).
+                    int p = h.getBindingAdapterPosition();
+                    if (!has || p == RecyclerView.NO_POSITION || p == sel) return;
+                    sel = p;
+                    markSelected();
+                    list.removeCallbacks(gridRun);
+                    list.postDelayed(gridRun, 150);
+                }
+            });
             h.view.setOnKeyListener(new View.OnKeyListener() {
                 @Override public boolean onKey(View v, int code, KeyEvent e) {
                     // Right goes to the grid, on its first poster, without changing the category.
@@ -210,6 +236,7 @@ final class VodPane extends Pane {
                     int p = h.getBindingAdapterPosition();
                     if (p == RecyclerView.NO_POSITION) return;
                     sel = p;
+                    list.removeCallbacks(gridRun);
                     showCategory();
                     focusGrid();
                 }
