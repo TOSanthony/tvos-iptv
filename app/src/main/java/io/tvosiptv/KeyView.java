@@ -48,7 +48,7 @@ final class KeyView extends View {
 
     /** Sizes taken from tvOS's keyboard at 1920×1080: letters 51.5 wide, the small keys 36 to 40 high. */
     @Override protected void onMeasure(int w, int h) {
-        float width = type == LETTER ? 51.5f : type == DELETE ? 48 : label.length() > 3 ? 92 : 65;
+        float width = type == LETTER ? 51.5f : type == DELETE ? 51.5f : label.length() > 3 ? 92 : 65;
         setMeasuredDimension(Ui.px(width), Ui.px(66));
     }
 
@@ -67,7 +67,7 @@ final class KeyView extends View {
         boolean f = isFocused();
         float w = getWidth();
         float h = getHeight();
-        float rad = Ui.pf(type == LETTER ? 22 : 8);
+        float rad = Ui.pf(type == WORD ? 8 : 22);
         int ink = f ? Look.focusText() : Look.text();
         // The small keys are a grey plate; focused, any key becomes a white pill.
         float plate = Ui.pf(type == DELETE ? 40 : 36);
