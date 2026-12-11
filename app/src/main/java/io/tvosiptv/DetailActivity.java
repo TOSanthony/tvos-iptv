@@ -165,7 +165,8 @@ public class DetailActivity extends Activity {
         epsRv = new RecyclerView(this);
         epsRv.setLayoutManager(new LinearLayoutManager(this));
         epsRv.setClipToPadding(false);
-        epsRv.setClipChildren(false);
+        // Clipped to its own bounds (by the box around it too): scrolled up, the rows must not slide over the seasons.
+        epsRv.setClipChildren(true);
         epsRv.setItemAnimator(null);
         epsRv.setFocusable(false);
         epsRv.setPadding(0, Ui.px(10), 0, Ui.px(40));
@@ -175,7 +176,10 @@ public class DetailActivity extends Activity {
             }
         });
         epsRv.setAdapter(new EpisodeAdapter());
-        col.addView(epsRv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        FrameLayout epsBox = new FrameLayout(this);
+        epsBox.setClipChildren(true);
+        epsBox.addView(epsRv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        col.addView(epsBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
     }
 
     /** Reads the summary (and the episodes) from the server, or from the M3U list already read. */

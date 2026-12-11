@@ -71,7 +71,12 @@ final class LiveScreen extends Pane {
         grid.setAdapter(channels);
         LayoutParams gp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         gp.topMargin = Ui.px(100);
-        addView(grid, gp);
+        // The box cuts each card to the grid's bounds: a row scrolled up must not show over the chips and the tabs.
+        android.widget.FrameLayout gridBox = new android.widget.FrameLayout(a);
+        gridBox.setClipChildren(true);
+        gridBox.addView(grid, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        addView(gridBox, gp);
 
         empty = new TextView(a);
         empty.setText("Aucune chaîne à afficher.\nOuvrez Réglages, puis « Mettre à jour la liste » ou « Groupes affichés ».");
