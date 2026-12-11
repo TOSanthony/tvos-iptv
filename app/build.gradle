@@ -7,7 +7,7 @@ def ksPath = System.getenv('RELEASE_KEYSTORE')
 
 android {
     namespace 'io.tvosiptv'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId 'io.tvosiptv'
@@ -49,9 +49,9 @@ android {
 }
 
 dependencies {
-    implementation 'androidx.media3:media3-exoplayer:1.4.1'
-    implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
-    // FFmpeg audio decoder (Dolby, DTS, TrueHD) built for Media3 1.4.1 by the Jellyfin project, GPLv3.
-    implementation 'org.jellyfin.media3:media3-ffmpeg-decoder:1.4.1+1'
+    implementation 'androidx.media3:media3-exoplayer:1.9.0'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.9.0'
+    // FFmpeg audio decoder (Dolby, DTS, TrueHD) built for Media3 1.9.0 by the Jellyfin project, GPLv3.
+    implementation 'org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1'
     implementation 'androidx.recyclerview:recyclerview:1.3.2'
 }
