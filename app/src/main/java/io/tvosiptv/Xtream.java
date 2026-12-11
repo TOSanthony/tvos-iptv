@@ -174,11 +174,14 @@ final class Xtream {
         return dot < 0 ? t : t.substring(0, dot);
     }
 
+    /** A film's or series' page is kept this long before the server is asked again. */
+    private static final long PAGE_AGE = 7L * 24 * 3600 * 1000;
+
     static Detail movieInfo(Source s, String vodId) throws IOException {
         String base = base(s.server);
         Detail d = new Detail();
         try {
-            JSONObject o = new JSONObject(Http.string(api(base, s.user, s.pass, "get_vod_info&vod_id=" + enc(vodId))));
+            JSONObject o = new JSONObject(Http.cached(api(base, s.user, s.pass, "get_vod_info&vod_id=" + enc(vodId)), PAGE_AGE));
             JSONObject info = o.optJSONObject("info");
             if (info != null) {
                 d.plot = plotOf(info);
@@ -194,7 +197,7 @@ final class Xtream {
         String base = base(s.server);
         Detail d = new Detail();
         try {
-            JSONObject o = new JSONObject(Http.string(api(base, s.user, s.pass, "get_series_info&series_id=" + enc(seriesId))));
+            JSONObject o = new JSONObject(Http.cached(api(base, s.user, s.pass, "get_series_info&series_id=" + enc(seriesId)), PAGE_AGE));
             JSONObject info = o.optJSONObject("info");
             if (info != null) {
                 d.plot = plotOf(info);

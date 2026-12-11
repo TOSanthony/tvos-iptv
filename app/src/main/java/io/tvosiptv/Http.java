@@ -70,4 +70,22 @@ final class Http {
             in.close();
         }
     }
+
+    /**
+     * A page kept on the TV for maxAge: asked again only when it is older (and, if the server then fails, the old copy is used
+     * rather than nothing). Only answers that hold something are kept.
+     */
+    static String cached(String address, long maxAge) throws IOException {
+        long at = DiskCache.writtenAt(DiskCache.PAGES, address);
+        byte[] old = at == 0 ? null : DiskCache.read(DiskCache.PAGES, address);
+        if (old != null && System.currentTimeMillis() - at < maxAge) return new String(old, "UTF-8");
+        try {
+            String fresh = string(address);
+            if (fresh.length() > 2) DiskCache.write(DiskCache.PAGES, address, fresh.getBytes("UTF-8"));
+            return fresh;
+        } catch (IOException e) {
+            if (old != null) return new String(old, "UTF-8");
+            throw e;
+        }
+    }
 }

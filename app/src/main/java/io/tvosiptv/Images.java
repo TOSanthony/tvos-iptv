@@ -14,7 +14,7 @@ import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-/** Logos and posters: downloaded off the UI thread, kept in memory, one try each. */
+/** Logos and posters: downloaded off the UI thread, kept in memory and on the TV (`DiskCache`), one try a day each. */
 final class Images {
     interface Got {
         void got(String url, Bitmap b);
@@ -44,13 +44,19 @@ final class Images {
     }
 
     static void load(final String url, final int maxW, final int maxH, final Got cb) {
-        if (BAD.contains(url)) return;
+        if (BAD.contains(url) || DiskCache.isBad(url)) return;
         POOL.execute(new Runnable() {
             @Override public void run() {
                 Bitmap b = CACHE.get(url);
                 if (b == null) {
                     try {
-                        byte[] data = Http.bytes(url, 4 << 20);
+                        // On the TV first; the server is asked only for a picture never seen (or gone from the cache).
+                        byte[] data = DiskCache.read(DiskCache.IMAGES, url);
+                        boolean fromNet = false;
+                        if (data == null) {
+                            data = Http.bytes(url, 4 << 20);
+                            fromNet = data != null;
+                        }
                         if (data != null) {
                             BitmapFactory.Options o = new BitmapFactory.Options();
                             o.inJustDecodeBounds = true;
@@ -60,12 +66,16 @@ final class Images {
                             o = new BitmapFactory.Options();
                             o.inSampleSize = s;
                             b = BitmapFactory.decodeByteArray(data, 0, data.length, o);
+                            if (b != null && fromNet) DiskCache.write(DiskCache.IMAGES, url, data);
                         }
                     } catch (Exception e) {
                         b = null;
                     }
                     if (b != null) CACHE.put(url, b);
-                    else BAD.add(url);
+                    else {
+                        BAD.add(url);
+                        DiskCache.markBad(url);
+                    }
                 }
                 if (b == null) return;
                 final Bitmap got = b;

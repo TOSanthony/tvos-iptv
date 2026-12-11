@@ -13,6 +13,7 @@ final class Prefs {
     private Prefs() {}
 
     static void init(Context c) {
+        DiskCache.init(c);
         if (sp == null) sp = c.getApplicationContext().getSharedPreferences("tvosiptv", Context.MODE_PRIVATE);
     }
 
