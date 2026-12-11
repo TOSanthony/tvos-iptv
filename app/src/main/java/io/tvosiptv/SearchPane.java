@@ -43,6 +43,8 @@ final class SearchPane extends Pane {
     SearchPane(MainActivity a) {
         super(a);
         act = a;
+        // Each child is cut to its own bounds: a scrolled-out row must not show over the tabs or the keyboard.
+        setClipChildren(true);
 
         query = new QueryView(a);
         query.set("");

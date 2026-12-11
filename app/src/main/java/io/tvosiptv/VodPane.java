@@ -42,6 +42,8 @@ final class VodPane extends Pane {
     VodPane(MainActivity a, int kind) {
         super(a);
         act = a;
+        // Each child is cut to its own bounds: a scrolled-out row must not show over the tabs or the keyboard.
+        setClipChildren(true);
         this.kind = kind;
 
         list = new RecyclerView(a);

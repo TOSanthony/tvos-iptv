@@ -31,6 +31,8 @@ final class LiveScreen extends Pane {
     LiveScreen(MainActivity a) {
         super(a);
         act = a;
+        // Each child is cut to its own bounds: a scrolled-out row must not show over the tabs or the keyboard.
+        setClipChildren(true);
 
         chips = new RecyclerView(a);
         chips.setLayoutManager(new LinearLayoutManager(a, LinearLayoutManager.HORIZONTAL, false));
