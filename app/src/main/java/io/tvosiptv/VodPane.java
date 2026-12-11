@@ -185,7 +185,6 @@ final class VodPane extends Pane {
     }
 
     @Override boolean topEdge(View focused) {
-        if (focused.getParent() == list) return list.getChildAdapterPosition(focused) == 0;
         return false;
     }
 
@@ -235,6 +234,10 @@ final class VodPane extends Pane {
             });
             h.view.setOnKeyListener(new View.OnKeyListener() {
                 @Override public boolean onKey(View v, int code, KeyEvent e) {
+                    // The ends of the list keep the focus: the way back to the tabs is Back.
+                    int at = h.getBindingAdapterPosition();
+                    if ((code == KeyEvent.KEYCODE_DPAD_UP && at == 0)
+                            || (code == KeyEvent.KEYCODE_DPAD_DOWN && at == names.size() - 1)) return true;
                     // Right goes to the grid, on its first poster, without changing the category.
                     if (code != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
                     if (e.getAction() == KeyEvent.ACTION_DOWN) focusGrid();
