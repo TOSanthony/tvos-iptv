@@ -71,8 +71,6 @@ public class PlayerActivity extends Activity {
     /** 0 playing; 1 a round button has the focus; 2 its popup is open. */
     private int mode;
     /** The app's own volume for movies, 0 to 1: Android's does not reach every sound (a 5.1 track on HDMI). */
-    private float gain = 1f;
-    private float beforeMute = 1f;
     private String baseSub = "";
     private String audioInfo = "";
     private String curName = "";
@@ -101,11 +99,6 @@ public class PlayerActivity extends Activity {
         }
     };
     /** Every second while a movie plays: moves the progress bar, and every 15 s keeps the place. */
-    private final Runnable hideVolume = new Runnable() {
-        @Override public void run() {
-            overlay.hideVolume();
-        }
-    };
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (vod && player != null) {
@@ -124,11 +117,6 @@ public class PlayerActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // The volume keys must act on the media volume, not on whatever stream Android would guess.
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
-        try {
-            gain = Math.max(0f, Math.min(1f, Float.parseFloat(Prefs.get("vol", "1"))));
-        } catch (NumberFormatException e) {
-            gain = 1f;
-        }
         list = Library.zapList;
         pos = Library.zapPos;
         if (list == null || list.isEmpty() || pos < 0 || pos >= list.size()) {
@@ -181,7 +169,9 @@ public class PlayerActivity extends Activity {
                 }
                 return b.build();
             }
-        }.setEnableDecoderFallback(true);
+        }.setEnableDecoderFallback(true)
+                // FFmpeg first for Dolby/DTS: the box's own decoder left the volume keys without effect.
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER);
         player = new ExoPlayer.Builder(this, renderers)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(http))
                 .build();
@@ -199,7 +189,6 @@ public class PlayerActivity extends Activity {
                 showInfo();
             }
         });
-        player.setVolume(gain);
         player.setVideoSurfaceView(surface);
         player.addListener(new Player.Listener() {
             @Override public void onVideoSizeChanged(VideoSize v) {
@@ -332,11 +321,6 @@ public class PlayerActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         if (root == null) return super.dispatchKeyEvent(e);
         int code = e.getKeyCode();
-        if (vod && (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN
-                || code == KeyEvent.KEYCODE_VOLUME_MUTE)) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN) changeVolume(code);
-            return true;
-        }
         boolean ours = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
                 || code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_CHANNEL_DOWN
                 || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
@@ -406,24 +390,6 @@ public class PlayerActivity extends Activity {
     /** The line under the title: what it is, and the sound being played (to tell what a film carries). */
     private void showInfo() {
         overlay.set(curName, audioInfo.isEmpty() ? baseSub : baseSub + " · Son : " + audioInfo, curCount);
-    }
-
-    private void changeVolume(int code) {
-        if (code == KeyEvent.KEYCODE_VOLUME_MUTE) {
-            if (gain > 0f) {
-                beforeMute = gain;
-                gain = 0f;
-            } else {
-                gain = beforeMute > 0f ? beforeMute : 1f;
-            }
-        } else {
-            gain = Math.max(0f, Math.min(1f, gain + (code == KeyEvent.KEYCODE_VOLUME_UP ? 0.05f : -0.05f)));
-        }
-        if (player != null) player.setVolume(gain);
-        Prefs.put("vol", Float.toString(gain));
-        overlay.showVolume(gain);
-        handler.removeCallbacks(hideVolume);
-        handler.postDelayed(hideVolume, 1500);
     }
 
     private void openControls() {
