@@ -55,6 +55,9 @@ Sister project: TOSanthony/free-my-tv (the tvOS-style home screen); its measurem
   A group hidden in Réglages is dropped in `Library.set` (its channels are not kept, so its pictures are never asked
   for); `Library.groupNames(kind)` still lists it, and `Library.reapply` rebuilds from `channels.tsv` when the person leaves the groups.
 
+- Sounds: `Click` is Free My TV's launcher click (a synthesized "tock" in a SoundPool, on its own thread): `HomeScreen` plays
+  it when the focus moves and on OK; never in the player. Réglages "Sons de navigation" (`sounds`, on by default).
+
 ## Next steps (the person's plan)
 
 1. Done in the first push: sign-in, tabs, live groups and channels, player, light/dark, Settings.

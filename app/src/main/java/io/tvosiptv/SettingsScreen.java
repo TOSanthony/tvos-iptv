@@ -26,7 +26,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
 
     private final MainActivity act;
     private final LinearLayout menu;
-    private final RowView theme, format, sound, groupsRow, update, appUpdate, change;
+    private final RowView theme, format, sound, clicks, groupsRow, update, appUpdate, change;
     private final LinearLayout groupsBox;
     private final RecyclerView groupsList;
     private List<String> groupNames = new ArrayList<String>();
@@ -48,6 +48,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         theme = row("Thème", "");
         format = row("Format des chaînes (Xtream)", "");
         sound = row("Son Dolby / DTS direct", "");
+        clicks = row("Sons de navigation", "");
         groupsRow = row("Groupes affichés", "");
         update = row("Mettre à jour la liste", "");
         appUpdate = row("Mise à jour de l'application", "");
@@ -56,6 +57,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         menu.addView(theme, rowParams());
         menu.addView(format, rowParams());
         menu.addView(sound, rowParams());
+        menu.addView(clicks, rowParams());
         menu.addView(groupsRow, rowParams());
         menu.addView(update, rowParams());
         menu.addView(appUpdate, rowParams());
@@ -101,6 +103,12 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         sound.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Prefs.put("pass", "1".equals(Prefs.get("pass", "0")) ? "0" : "1");
+                refreshValues();
+            }
+        });
+        clicks.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Prefs.put("sounds", Click.on() ? "0" : "1");
                 refreshValues();
             }
         });
@@ -178,6 +186,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         boolean xt = Source.XTREAM.equals(Prefs.get("type", ""));
         format.set("Format des chaînes (Xtream)", xt ? ("ts".equals(Prefs.get("ext", "m3u8")) ? "TS" : "M3U8 (HLS)") : "Sans objet");
         sound.set("Son Dolby / DTS direct", "1".equals(Prefs.get("pass", "0")) ? "Oui" : "Non (volume de la box)");
+        clicks.set("Sons de navigation", Click.on() ? "Oui" : "Non");
         int hidden = Prefs.hidden(0).size() + Prefs.hidden(1).size() + Prefs.hidden(2).size();
         groupsRow.set("Groupes affichés", hidden == 0 ? "Tous" : hidden + " masqué" + (hidden > 1 ? "s" : ""));
         if (!updating) {

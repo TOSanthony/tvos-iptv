@@ -3,7 +3,6 @@ package io.tvosiptv;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
-import android.view.SoundEffectConstants;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -72,26 +71,25 @@ final class HomeScreen extends FrameLayout implements MainActivity.Back {
         });
     }
 
-    private final int[] from = new int[2];
-    private final int[] to = new int[2];
-    /** A soft tick each time the focus moves, as tvOS has: the system's own navigation sounds (they follow its sound settings). */
+    private Click click;
+    /** The launcher's soft click each time the focus moves. */
     private final android.view.ViewTreeObserver.OnGlobalFocusChangeListener tick =
             new android.view.ViewTreeObserver.OnGlobalFocusChangeListener() {
                 @Override public void onGlobalFocusChanged(View oldFocus, View newFocus) {
-                    if (oldFocus == null || newFocus == null || oldFocus == newFocus) return;
-                    oldFocus.getLocationOnScreen(from);
-                    newFocus.getLocationOnScreen(to);
-                    int dx = to[0] - from[0];
-                    int dy = to[1] - from[1];
-                    int fx = Math.abs(dx) > Math.abs(dy)
-                            ? (dx > 0 ? SoundEffectConstants.NAVIGATION_RIGHT : SoundEffectConstants.NAVIGATION_LEFT)
-                            : (dy > 0 ? SoundEffectConstants.NAVIGATION_DOWN : SoundEffectConstants.NAVIGATION_UP);
-                    newFocus.playSoundEffect(fx);
+                    if (oldFocus != null && newFocus != null && oldFocus != newFocus && click != null) click.move();
                 }
             };
 
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        int code = e.getKeyCode();
+        if (click != null && e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0
+                && (code == android.view.KeyEvent.KEYCODE_DPAD_CENTER || code == android.view.KeyEvent.KEYCODE_ENTER)) click.open();
+        return super.dispatchKeyEvent(e);
+    }
+
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        click = new Click(getContext());
         getViewTreeObserver().addOnGlobalFocusChangeListener(tick);
         Library.changed = new Runnable() {
             @Override public void run() {
@@ -103,6 +101,8 @@ final class HomeScreen extends FrameLayout implements MainActivity.Back {
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         getViewTreeObserver().removeOnGlobalFocusChangeListener(tick);
+        if (click != null) click.release();
+        click = null;
         Library.changed = null;
     }
 
