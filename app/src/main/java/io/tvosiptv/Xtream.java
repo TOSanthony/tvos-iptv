@@ -39,6 +39,15 @@ final class Xtream {
                 + (action == null ? "" : "&action=" + action);
     }
 
+    /** A date the server gives in seconds since 1970 (as text), 0 when it is missing or not a number. */
+    private static long secs(JSONObject o, String key) {
+        try {
+            return Long.parseLong(str(o, key));
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
+
     /** A string field, empty when it is missing or null (org.json would give "null"). */
     private static String str(JSONObject o, String key) {
         if (o == null || o.isNull(key)) return "";
@@ -109,7 +118,7 @@ final class Xtream {
                 String ext = str(o, "container_extension");
                 if (ext.isEmpty()) ext = "mp4";
                 out.add(new Channel(str(o, "name"), groupOf(names, o), str(o, "stream_icon"), prefix + id + "." + ext, "", 1,
-                        plotOf(o), meta(o)));
+                        plotOf(o), meta(o), secs(o, "added")));
             }
             return out;
         } catch (JSONException e) {
@@ -128,7 +137,7 @@ final class Xtream {
                 JSONObject o = list.getJSONObject(i);
                 String id = str(o, "series_id");
                 if (id.isEmpty()) continue;
-                out.add(new Channel(str(o, "name"), groupOf(names, o), str(o, "cover"), "series:" + id, "", 2, plotOf(o), meta(o)));
+                out.add(new Channel(str(o, "name"), groupOf(names, o), str(o, "cover"), "series:" + id, "", 2, plotOf(o), meta(o), secs(o, "last_modified")));
             }
             return out;
         } catch (JSONException e) {

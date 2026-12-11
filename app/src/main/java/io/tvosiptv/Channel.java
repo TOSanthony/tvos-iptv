@@ -11,6 +11,8 @@ final class Channel {
     /** The summary and the one-line info (year, genre, rating) the list gave, "" when none. */
     final String plot;
     final String info;
+    /** When the provider added it (seconds since 1970), 0 when the list doesn't say. */
+    final long added;
     private volatile String lower;
 
     Channel(String name, String group, String logo, String url, String epgId, int kind) {
@@ -18,6 +20,11 @@ final class Channel {
     }
 
     Channel(String name, String group, String logo, String url, String epgId, int kind, String plot, String info) {
+        this(name, group, logo, url, epgId, kind, plot, info, 0L);
+    }
+
+    Channel(String name, String group, String logo, String url, String epgId, int kind, String plot, String info, long added) {
+        this.added = added;
         this.plot = plot == null ? "" : plot;
         this.info = info == null ? "" : info;
         this.name = name;

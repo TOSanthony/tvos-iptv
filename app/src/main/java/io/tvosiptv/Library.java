@@ -232,6 +232,28 @@ final class Library {
         return out;
     }
 
+    /** The films and series the provider added last, newest first, never from a group switched off. Off the UI thread. */
+    static List<Channel> recent(int max) {
+        List<Channel> out = new ArrayList<Channel>();
+        Set<String> h1 = Prefs.hidden(1);
+        Set<String> h2 = Prefs.hidden(2);
+        try {
+            Cursor c = Db.get(app).rawQuery("SELECT " + COLS + ",kind FROM item WHERE kind IN (1,2) AND added>0 ORDER BY added DESC LIMIT 300", null);
+            try {
+                while (out.size() < max && c.moveToNext()) {
+                    int kind = c.getInt(7);
+                    if ((kind == 1 ? h1 : h2).contains(c.getString(0))) continue;
+                    out.add(row(c, kind));
+                }
+            } finally {
+                c.close();
+            }
+        } catch (Exception e) {
+            // Nothing to show.
+        }
+        return out;
+    }
+
     /** The episodes of a series made from an M3U list (its "mseries:" address), in order. Off the UI thread. */
     static List<Episode> episodesOf(String key) {
         List<Episode> out = new ArrayList<Episode>();
@@ -260,7 +282,7 @@ final class Library {
         try {
             db.execSQL("DELETE FROM item");
             db.execSQL("DELETE FROM episode");
-            SQLiteStatement ins = db.compileStatement("INSERT INTO item(kind,grp,pos,name,lower,logo,url,epg,plot,info) VALUES(?,?,?,?,?,?,?,?,?,?)");
+            SQLiteStatement ins = db.compileStatement("INSERT INTO item(kind,grp,pos,name,lower,logo,url,epg,plot,info,added) VALUES(?,?,?,?,?,?,?,?,?,?,?)");
             SQLiteStatement ep = db.compileStatement("INSERT INTO episode(series,season,num,title,url) VALUES(?,?,?,?,?)");
             HashSet<String> made = new HashSet<String>();
             long pos = 0;
@@ -279,7 +301,7 @@ final class Library {
                     }
                     String key = "mseries:" + ch.group + "\u0001" + series;
                     if (made.add(key)) {
-                        insert(ins, 2, ch.group, pos++, series, ch.logo, key, "", "", "");
+                        insert(ins, 2, ch.group, pos++, series, ch.logo, key, "", "", "", 0L);
                     }
                     ep.clearBindings();
                     bind(ep, 1, key);
@@ -289,7 +311,7 @@ final class Library {
                     bind(ep, 5, ch.url);
                     ep.executeInsert();
                 } else {
-                    insert(ins, ch.kind, ch.group, pos++, ch.name, ch.logo, ch.url, ch.epgId, ch.plot, ch.info);
+                    insert(ins, ch.kind, ch.group, pos++, ch.name, ch.logo, ch.url, ch.epgId, ch.plot, ch.info, ch.added);
                 }
             }
             db.setTransactionSuccessful();
@@ -299,7 +321,7 @@ final class Library {
     }
 
     private static void insert(SQLiteStatement st, int kind, String group, long pos, String name, String logo, String url,
-                               String epg, String plot, String info) {
+                               String epg, String plot, String info, long added) {
         String n = name == null ? "" : name;
         st.clearBindings();
         st.bindLong(1, kind);
@@ -312,6 +334,7 @@ final class Library {
         bind(st, 8, epg);
         bind(st, 9, plot);
         bind(st, 10, info);
+        st.bindLong(11, added);
         st.executeInsert();
     }
 

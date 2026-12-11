@@ -38,7 +38,7 @@ Sister project: TOSanthony/free-my-tv (the tvOS-style home screen); its measurem
 
 - `MainActivity` shows `LoginScreen` (first run, or "Changer de playlist") or `HomeScreen` (tabs Accueil, TV, Films, Séries,
   Rechercher, Réglages). Each tab is a `Pane`: `HomePane` (Accueil: "Reprendre la lecture", a row of `PosterCard` with a progress bar for the
-  films and series being watched, then "Chaînes récentes"; fed by `History`, small JSON lists in the private preferences: `PlayerActivity` records
+  films and series being watched, then "Chaînes récentes", then "Ajoutés récemment" (`Library.recent`: the films and series with the newest `added` date, which only Xtream gives: `added` for films, `last_modified` for series; none for an M3U list, and 0 until the list is read again after the update to database version 2; the page scrolls in a `ScrollView`); fed by `History`, small JSON lists in the private preferences: `PlayerActivity` records
   a live channel at `play` and a film or the series (`Library.detail`) with its episode and position in `saveNow`; a film seen to the end
   leaves; OK plays a film from where it stopped, opens a series' page, plays a channel zapping in its group; `MainActivity.onStart` calls
   `HomeScreen.refreshHome`), `LiveScreen` (group chips + 5-column grid of `ChannelCard`), `VodPane` (Films and
@@ -56,7 +56,7 @@ Sister project: TOSanthony/free-my-tv (the tvOS-style home screen); its measurem
   the summary and episodes at open time (`get_vod_info`, `get_series_info`, off the UI thread through `Library.background`);
   an M3U list's episodes are gathered by series from names like "Show S01E02" (`Library.set`, `Library.episodes`).
 - Data: `Source` (what the person signed in with) → `Library.refresh` → `M3u` or `Xtream` → SQLite (`Db`, `library.db`: table `item`
-  with kind, group, position, name, lower-case name, logo, address, EPG id, summary, one-line info; table `episode` for the episodes
+  with kind, group, position, name, lower-case name, logo, address, EPG id, summary, one-line info, added date; table `episode` for the episodes
   of M3U series). `Channel.kind`: 0 live, 1 movie, 2 series. At start (`Library.load`, off the UI thread) only the live channels and
   the groups' names are read; a group of films or series is read when shown (`Library.items`, last 8 groups kept in memory, `cachedItems`
   for the UI thread), the search is `Library.search` (`instr` on the lower-case name). The summary, year/genre/rating line

@@ -9,6 +9,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -25,7 +26,12 @@ final class HomePane extends Pane {
     private final MainActivity act;
     private final TextView resumeTitle;
     private final TextView liveTitle;
+    private final TextView addedTitle;
     private final TextView empty;
+    private final RecyclerView addedRv;
+    private final AddedAdapter addedAd = new AddedAdapter();
+    private List<Channel> added = new ArrayList<Channel>();
+    private int addedVersion = -1;
     private final RecyclerView resumeRv;
     private final RecyclerView liveRv;
     private final ResumeAdapter resumeAd = new ResumeAdapter();
@@ -54,7 +60,22 @@ final class HomePane extends Pane {
         liveRv = row(liveAd);
         col.addView(liveRv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 Ui.px(ChannelCard.H + ChannelCard.T + 70)));
-        addView(col, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        addedTitle = title("Ajoutés récemment");
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        at.topMargin = Ui.px(10);
+        col.addView(addedTitle, at);
+        addedRv = row(addedAd);
+        col.addView(addedRv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                Ui.px(PosterCard.H + PosterCard.T + 70)));
+
+        // The rows are taller than the screen: the page scrolls to the row the focus goes to.
+        ScrollView sv = new ScrollView(a);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setFocusable(false);
+        sv.setClipChildren(true);
+        sv.addView(col, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        addView(sv, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         empty = new TextView(a);
         empty.setText("Rien à reprendre pour l'instant.\nLancez un film, une série ou une chaîne : ils s'afficheront ici.");
@@ -102,6 +123,7 @@ final class HomePane extends Pane {
     private void reload() {
         List<History.Entry> r = History.vod();
         List<History.Entry> l = History.live();
+        loadAdded();
         String key = signature(r) + "|" + signature(l);
         if (key.equals(shown)) return;
         shown = key;
@@ -115,7 +137,32 @@ final class HomePane extends Pane {
         v = l.isEmpty() ? View.GONE : View.VISIBLE;
         liveTitle.setVisibility(v);
         liveRv.setVisibility(v);
-        empty.setVisibility(r.isEmpty() && l.isEmpty() ? View.VISIBLE : View.GONE);
+        showEmpty();
+    }
+
+    /** What the provider added last, read from the database when the playlist was read again. */
+    private void loadAdded() {
+        if (addedVersion == Library.version) return;
+        addedVersion = Library.version;
+        Library.background(new Runnable() {
+            @Override public void run() {
+                final List<Channel> l = Library.recent(20);
+                Library.ui(new Runnable() {
+                    @Override public void run() {
+                        added = l;
+                        addedAd.notifyDataSetChanged();
+                        int v = l.isEmpty() ? View.GONE : View.VISIBLE;
+                        addedTitle.setVisibility(v);
+                        addedRv.setVisibility(v);
+                        showEmpty();
+                    }
+                });
+            }
+        });
+    }
+
+    private void showEmpty() {
+        empty.setVisibility(resume.isEmpty() && recents.isEmpty() && added.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     private static String signature(List<History.Entry> l) {
@@ -126,7 +173,8 @@ final class HomePane extends Pane {
 
     private RecyclerView firstRow() {
         if (!resume.isEmpty()) return resumeRv;
-        return recents.isEmpty() ? null : liveRv;
+        if (!recents.isEmpty()) return liveRv;
+        return added.isEmpty() ? null : addedRv;
     }
 
     @Override View downTarget() {
@@ -160,6 +208,12 @@ final class HomePane extends Pane {
             Library.detail = ch;
             act.startActivity(new Intent(act, DetailActivity.class));
         }
+    }
+
+    private void openAdded(Channel ch) {
+        // A new title: its page first (summary, seasons), not straight to the player.
+        Library.detail = ch;
+        act.startActivity(new Intent(act, DetailActivity.class));
     }
 
     private void openLive(History.Entry e) {
@@ -258,6 +312,39 @@ final class HomePane extends Pane {
 
         @Override public int getItemCount() {
             return recents.size();
+        }
+    }
+
+    private final class AddedAdapter extends RecyclerView.Adapter<AddedAdapter.VH> {
+        final class VH extends RecyclerView.ViewHolder {
+            final PosterCard card;
+
+            VH(PosterCard c) {
+                super(c);
+                card = c;
+            }
+        }
+
+        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
+            PosterCard c = new PosterCard(parent.getContext(), PosterCard.W, PosterCard.H, true);
+            c.setLayoutParams(new RecyclerView.LayoutParams(Ui.px(PosterCard.W), Ui.px(PosterCard.H + PosterCard.T)));
+            final VH h = new VH(c);
+            c.setOnKeyListener(ends(h, this));
+            c.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    int p = h.getBindingAdapterPosition();
+                    if (p != RecyclerView.NO_POSITION && p < added.size()) openAdded(added.get(p));
+                }
+            });
+            return h;
+        }
+
+        @Override public void onBindViewHolder(VH h, int pos) {
+            h.card.bind(added.get(pos));
+        }
+
+        @Override public int getItemCount() {
+            return added.size();
         }
     }
 }

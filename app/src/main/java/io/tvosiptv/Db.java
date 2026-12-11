@@ -9,7 +9,7 @@ final class Db extends SQLiteOpenHelper {
     private static Db one;
 
     private Db(Context c) {
-        super(c, "library.db", null, 1);
+        super(c, "library.db", null, 2);
     }
 
     static synchronized SQLiteDatabase get(Context c) {
@@ -25,7 +25,8 @@ final class Db extends SQLiteOpenHelper {
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE item(id INTEGER PRIMARY KEY AUTOINCREMENT, kind INTEGER NOT NULL, grp TEXT NOT NULL, "
                 + "pos INTEGER NOT NULL, name TEXT NOT NULL, lower TEXT NOT NULL, logo TEXT NOT NULL, url TEXT NOT NULL, "
-                + "epg TEXT NOT NULL, plot TEXT NOT NULL, info TEXT NOT NULL)");
+                + "epg TEXT NOT NULL, plot TEXT NOT NULL, info TEXT NOT NULL, added INTEGER NOT NULL DEFAULT 0)");
+        db.execSQL("CREATE INDEX item_added ON item(added)");
         db.execSQL("CREATE INDEX item_kind_group ON item(kind, grp, pos)");
         db.execSQL("CREATE TABLE episode(series TEXT NOT NULL, season INTEGER NOT NULL, num INTEGER NOT NULL, "
                 + "title TEXT NOT NULL, url TEXT NOT NULL)");
@@ -33,6 +34,10 @@ final class Db extends SQLiteOpenHelper {
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int from, int to) {
-        // Version 1 only.
+        if (from < 2) {
+            // When the provider added the title (seconds), for "Ajoutés récemment": 0 until the list is read again.
+            db.execSQL("ALTER TABLE item ADD COLUMN added INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("CREATE INDEX item_added ON item(added)");
+        }
     }
 }
