@@ -26,6 +26,12 @@ Sister project: TOSanthony/free-my-tv (the tvOS-style home screen); its measurem
   key's SHA-256 into it when the secrets exist, so only that APK takes releases. Keep the asset named `TvosIPTV.apk`,
   `versionName` rising (the CI's run number) and the same signing key.
 
+- Sound: Media3 1.9.0 with the Jellyfin FFmpeg decoder (`org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1`, GPLv3,
+  versions follow Media3's; compileSdk 35). `EXTENSION_RENDERER_MODE_PREFER` makes FFmpeg decode Dolby/DTS/TrueHD: the box's
+  own AC3 decoder left the system volume without effect (the TV answered "use IR control"), and TrueHD/DTS had no sound.
+  PCM-only sink (no passthrough unless Réglages "Son Dolby / DTS direct"), 5.1/7.1 mixed to stereo. The app never handles
+  the volume keys: on TVs the window manager takes them before the app. Tested on the person's box (Roi Lion AC3, Fury).
+
 ## Layout
 
 - `MainActivity` shows `LoginScreen` (first run, or "Changer de playlist") or `HomeScreen` (tabs TV, Films, Séries,
