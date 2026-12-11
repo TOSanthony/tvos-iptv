@@ -61,4 +61,5 @@ Sister project: TOSanthony/free-my-tv (the tvOS-style home screen); its measurem
 2. Done (not tried yet): Films and Séries tabs: rows, detail page, resume playback. Still to do there: a hero banner,
    "recently added" row.
 3. EPG (XMLTV): the programme on now and next on each channel, the banner and a guide.
-4. Settings and search: profiles, on-screen keyboard like tvOS's, favourites.
+4. Search with tvOS's keyboard: done and approved by the person on their TV (`SearchPane`, `KeyView`, `QueryView`, `TipView`: keep it
+   as it is, the sizes come from their tvOS screenshot). Still to do: profiles, favourites, recent searches.
