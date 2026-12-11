@@ -141,6 +141,10 @@ final class SearchPane extends Pane {
         }
         k.setOnKeyListener(new View.OnKeyListener() {
             @Override public boolean onKey(View v, int code, KeyEvent e) {
+                // The ends of the row keep the focus: nothing to the right of delete or to the left of 123, and
+                // Android would send it to a tab.
+                if (code == KeyEvent.KEYCODE_DPAD_RIGHT && k.type == KeyView.DELETE) return true;
+                if (code == KeyEvent.KEYCODE_DPAD_LEFT && k == keys.getChildAt(0)) return true;
                 if (code != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) return false;
                 if (e.getAction() == KeyEvent.ACTION_DOWN) switchKeyboard();
                 return true;
