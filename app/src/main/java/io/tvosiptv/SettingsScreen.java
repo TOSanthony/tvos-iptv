@@ -89,7 +89,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         theme.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Prefs.setThemeMode((Prefs.themeMode() + 1) % 3);
-                act.showHome(3);
+                act.showHome(4);
             }
         });
         format.setOnClickListener(new View.OnClickListener() {

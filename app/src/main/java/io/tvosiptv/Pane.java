@@ -1,6 +1,7 @@
 package io.tvosiptv;
 
 import android.content.Context;
+import android.view.View;
 import android.widget.FrameLayout;
 
 /** What a tab shows. */
@@ -18,4 +19,14 @@ abstract class Pane extends FrameLayout {
 
     /** Each time the tab comes up. */
     void onShow() {}
+
+    /** OK on the tab in the top menu: the focus goes into the pane. */
+    void enter() {
+        requestFocus(View.FOCUS_DOWN);
+    }
+
+    /** True when Up from this view goes to the tabs (the top of the pane), whatever the focus search would find. */
+    boolean topEdge(View focused) {
+        return false;
+    }
 }

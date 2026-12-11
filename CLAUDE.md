@@ -35,8 +35,11 @@ Sister project: TOSanthony/free-my-tv (the tvOS-style home screen); its measurem
 ## Layout
 
 - `MainActivity` shows `LoginScreen` (first run, or "Changer de playlist") or `HomeScreen` (tabs TV, Films, Séries,
-  Réglages). Each tab is a `Pane`: `LiveScreen` (group chips + 5-column grid of `ChannelCard`), `VodPane` (Films and
-  Séries: one row of `PosterCard` per category; OK opens `DetailActivity`), `SettingsScreen` (theme, stream format, groups shown per tab: TV, Films, Séries (`Prefs.hidden(kind)`), update, change playlist).
+  Rechercher, Réglages). Each tab is a `Pane`: `LiveScreen` (group chips + 5-column grid of `ChannelCard`), `VodPane` (Films and
+  Séries, as tvOS's library: `CategoryView` list on the left, 5-column grid of `PosterCard` on the right; OK on a tab, or Down, goes
+  into the list, OK on a category shows it and goes to the grid, OK on a poster opens `DetailActivity`; Back goes grid → list → tabs;
+  `Pane.enter()` / `Pane.topEdge()` do the tab ↔ pane focus), `SearchPane` (Rechercher: a field, then channels, films and series
+  whose name has every word typed, searched off the UI thread), `SettingsScreen` (theme, stream format, groups shown per tab: TV, Films, Séries (`Prefs.hidden(kind)`), update, change playlist).
 - `PlayerActivity` plays a live channel (Up/Down zap in the list it was opened from, OK shows the banner), a movie or
   an episode (Left/Right jump 10 s, held 30 s, OK pauses, starts where the person stopped, goes on to the next episode).
   Where they stopped is `Resume`, in the private preferences under a hash of the address (0 none, -1 seen). Its controls

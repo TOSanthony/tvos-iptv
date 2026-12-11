@@ -9,7 +9,7 @@ import android.widget.LinearLayout;
 
 /** The home screen: the tab capsule at the top, and the tab's pane below. */
 final class HomeScreen extends FrameLayout implements MainActivity.Back {
-    private static final String[] NAMES = {"TV", "Films", "Séries", "Réglages"};
+    private static final String[] NAMES = {"TV", "Films", "Séries", "Rechercher", "Réglages"};
 
     private final MainActivity act;
     private final LinearLayout bar;
@@ -45,6 +45,7 @@ final class HomeScreen extends FrameLayout implements MainActivity.Back {
             p.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     show(idx);
+                    panes[idx].enter();
                 }
             });
             tabs[i] = p;
@@ -89,6 +90,7 @@ final class HomeScreen extends FrameLayout implements MainActivity.Back {
             if (i == 0) panes[i] = new LiveScreen(act);
             else if (i == 1) panes[i] = new VodPane(act, 1);
             else if (i == 2) panes[i] = new VodPane(act, 2);
+            else if (i == 3) panes[i] = new SearchPane(act);
             else panes[i] = new SettingsScreen(act);
         }
         return panes[i];
@@ -112,7 +114,7 @@ final class HomeScreen extends FrameLayout implements MainActivity.Back {
         View next = super.focusSearch(focused, direction);
         if (direction == View.FOCUS_UP && focused != null && tab >= 0 && focused.getParent() != bar) {
             boolean inContent = next != null && isIn(content, next);
-            if (!inContent) return tabs[tab];
+            if (!inContent || (panes[tab] != null && panes[tab].topEdge(focused))) return tabs[tab];
         }
         return next;
     }

@@ -208,7 +208,7 @@ final class LoginScreen extends FrameLayout implements MainActivity.Back {
     @Override public boolean onBack() {
         // Signed in before: Back returns to the home screen instead of closing the app.
         if (Prefs.hasSource() && !busy) {
-            act.showHome(3);
+            act.showHome(4);
             return true;
         }
         return false;
