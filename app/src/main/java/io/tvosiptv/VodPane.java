@@ -42,6 +42,8 @@ final class VodPane extends Pane {
     VodPane(MainActivity a, int kind) {
         super(a);
         act = a;
+        // Each child is cut to its own bounds: a row scrolled up must not show over the tabs.
+        setClipChildren(true);
         this.kind = kind;
 
         list = new RecyclerView(a);
@@ -153,10 +155,6 @@ final class VodPane extends Pane {
 
     @Override boolean topEdge(View focused) {
         if (focused.getParent() == list) return list.getChildAdapterPosition(focused) == 0;
-        if (focused.getParent() == grid) {
-            int p = grid.getChildAdapterPosition(focused);
-            return p >= 0 && p < COLUMNS;
-        }
         return false;
     }
 
@@ -244,6 +242,8 @@ final class VodPane extends Pane {
             h.card.bind(items.get(pos));
             h.card.setOnKeyListener(new View.OnKeyListener() {
                 @Override public boolean onKey(View v, int code, KeyEvent e) {
+                    // Up on the first row stays on the grid: the way to the tabs is through the list (or Back).
+                    if (code == KeyEvent.KEYCODE_DPAD_UP && h.getBindingAdapterPosition() < COLUMNS) return true;
                     // Left on the first column goes back to the list, on the category being shown.
                     if (code == KeyEvent.KEYCODE_DPAD_LEFT && h.getBindingAdapterPosition() % COLUMNS == 0) {
                         if (e.getAction() == KeyEvent.ACTION_DOWN) focusList();
