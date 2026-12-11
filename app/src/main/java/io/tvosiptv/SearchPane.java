@@ -112,7 +112,7 @@ final class SearchPane extends Pane {
      * hides the keys left over, since taking the focused key out of the screen would send the focus to the first tab.
      */
     private void buildKeys() {
-        keys.setPadding(Ui.px(90), 0, Ui.px(90), 0);
+        keys.setPadding(Ui.px(60), 0, Ui.px(60), 0);
         keys.addView(key("123", KeyView.WORD), spaced());
         keys.addView(key("ESPACE", KeyView.WORD), spaced());
         for (int i = 0; i < LETTERS.length(); i++) keys.addView(key(String.valueOf(LETTERS.charAt(i)), KeyView.LETTER), spaced());
@@ -121,7 +121,7 @@ final class SearchPane extends Pane {
 
     private static LinearLayout.LayoutParams spaced() {
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        l.rightMargin = Ui.px(6);
+        l.rightMargin = Ui.px(4);
         return l;
     }
 

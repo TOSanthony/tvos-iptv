@@ -43,7 +43,7 @@ final class KeyView extends View {
     }
 
     @Override protected void onMeasure(int w, int h) {
-        int width = type == LETTER ? 50 : type == DELETE ? 76 : label.length() > 3 ? 140 : 90;
+        int width = type == LETTER ? 46 : type == DELETE ? 76 : label.length() > 3 ? 130 : 84;
         setMeasuredDimension(Ui.px(width), Ui.px(66));
     }
 
