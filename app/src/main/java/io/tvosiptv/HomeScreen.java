@@ -111,6 +111,10 @@ final class HomeScreen extends FrameLayout implements MainActivity.Back {
      * the top of a grid or of Réglages is the way back to the tabs.
      */
     @Override public View focusSearch(View focused, int direction) {
+        if (direction == View.FOCUS_DOWN && focused != null && tab >= 0 && focused.getParent() == bar && panes[tab] != null) {
+            View t = panes[tab].downTarget();
+            if (t != null) return t;
+        }
         View next = super.focusSearch(focused, direction);
         if (direction == View.FOCUS_UP && focused != null && tab >= 0 && focused.getParent() != bar) {
             boolean inContent = next != null && isIn(content, next);

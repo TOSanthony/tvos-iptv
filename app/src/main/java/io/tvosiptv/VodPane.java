@@ -149,6 +149,12 @@ final class VodPane extends Pane {
         grid.requestLayout();
     }
 
+    /** Down from the tabs goes to the first poster; OK goes to the list. */
+    @Override View downTarget() {
+        RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(0);
+        return vh != null ? vh.itemView : null;
+    }
+
     @Override void enter() {
         focusList();
     }

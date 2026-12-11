@@ -25,6 +25,11 @@ abstract class Pane extends FrameLayout {
         requestFocus(View.FOCUS_DOWN);
     }
 
+    /** Where Down from the tab goes; null leaves it to Android's focus search. */
+    View downTarget() {
+        return null;
+    }
+
     /** True when Up from this view goes to the tabs (the top of the pane), whatever the focus search would find. */
     boolean topEdge(View focused) {
         return false;
