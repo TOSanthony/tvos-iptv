@@ -31,7 +31,7 @@ final class QueryView extends View {
     }
 
     private void fit() {
-        String t = text.isEmpty() ? "Chaînes, films, séries" : text;
+        String t = text.isEmpty() ? "Films et séries" : text;
         int w = getWidth();
         shown = w > 0 ? TextUtils.ellipsize(t, tx, w - Ui.pf(110), TextUtils.TruncateAt.START).toString() : t;
     }

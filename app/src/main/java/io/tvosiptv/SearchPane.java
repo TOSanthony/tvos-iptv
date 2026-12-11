@@ -23,8 +23,7 @@ import java.util.Set;
 /** The Rechercher tab, as tvOS's: the text typed, the keyboard in a row, the matching channels, films and series below. */
 final class SearchPane extends Pane {
     private static final int COLUMNS = 8;
-    private static final int MAX_LIVE = 30;
-    private static final int MAX_VOD = 60;
+        private static final int MAX_VOD = 60;
 
     private final MainActivity act;
     private final QueryView query;
@@ -99,7 +98,7 @@ final class SearchPane extends Pane {
         note.setGravity(Gravity.CENTER);
         note.setTextColor(Look.sub());
         note.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(32));
-        note.setText("Écrivez le nom d'une chaîne, d'un film ou d'une série.");
+        note.setText("Écrivez le nom d'un film ou d'une série.");
         LayoutParams np = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         np.topMargin = Ui.px(200);
         addView(note, np);
@@ -209,35 +208,23 @@ final class SearchPane extends Pane {
         final int mine = ++generation;
         final String q = text.trim().toLowerCase(Locale.ROOT);
         if (q.isEmpty()) {
-            results.setItems(new ArrayList<Channel>(), 0);
-            note.setText("Écrivez le nom d'une chaîne, d'un film ou d'une série.");
+            results.setItems(new ArrayList<Channel>());
+            note.setText("Écrivez le nom d'un film ou d'une série.");
             note.setVisibility(View.VISIBLE);
             return;
         }
         final String[] words = q.split("\\s+");
         Library.background(new Runnable() {
             @Override public void run() {
-                Set<String> hidden = Prefs.hidden(0);
+                // Films and series only, and never the groups switched off in Réglages.
                 List<Channel> out = new ArrayList<Channel>();
-                int live = 0;
-                for (Map.Entry<String, List<Channel>> e : Library.live.entrySet()) {
-                    if (hidden.contains(e.getKey())) continue;
-                    for (Channel c : e.getValue()) {
-                        if (live >= MAX_LIVE) break;
-                        if (matches(c, words)) {
-                            out.add(c);
-                            live++;
-                        }
-                    }
-                }
-                collect(Library.movies, words, out);
-                collect(Library.shows, words, out);
+                collect(Library.movies, Prefs.hidden(1), words, out);
+                collect(Library.shows, Prefs.hidden(2), words, out);
                 final List<Channel> found = out;
-                final int liveCount = live;
                 Library.ui(new Runnable() {
                     @Override public void run() {
                         if (mine != generation) return;
-                        results.setItems(found, liveCount);
+                        results.setItems(found);
                         grid.scrollToPosition(0);
                         note.setText("Aucun résultat.");
                         note.setVisibility(found.isEmpty() ? View.VISIBLE : View.GONE);
@@ -247,10 +234,11 @@ final class SearchPane extends Pane {
         });
     }
 
-    private static void collect(Map<String, List<Channel>> map, String[] words, List<Channel> out) {
+    private static void collect(Map<String, List<Channel>> map, Set<String> hidden, String[] words, List<Channel> out) {
         int n = 0;
-        for (List<Channel> l : map.values()) {
-            for (Channel c : l) {
+        for (Map.Entry<String, List<Channel>> e : map.entrySet()) {
+            if (hidden.contains(e.getKey())) continue;
+            for (Channel c : e.getValue()) {
                 if (n >= MAX_VOD) return;
                 if (matches(c, words)) {
                     out.add(c);
@@ -267,16 +255,9 @@ final class SearchPane extends Pane {
         return true;
     }
 
-    private void open(List<Channel> items, int liveCount, int pos) {
-        Channel c = items.get(pos);
-        if (c.kind == 0) {
-            Library.zapList = new ArrayList<Channel>(items.subList(0, liveCount));
-            Library.zapPos = pos;
-            act.startActivity(new Intent(act, PlayerActivity.class));
-        } else {
-            Library.detail = c;
-            act.startActivity(new Intent(act, DetailActivity.class));
-        }
+    private void open(Channel c) {
+        Library.detail = c;
+        act.startActivity(new Intent(act, DetailActivity.class));
     }
 
     private final class ResultAdapter extends RecyclerView.Adapter<ResultAdapter.VH> {
@@ -290,11 +271,9 @@ final class SearchPane extends Pane {
         }
 
         private List<Channel> items = new ArrayList<Channel>();
-        private int liveCount;
 
-        void setItems(List<Channel> l, int live) {
+        void setItems(List<Channel> l) {
             items = l;
-            liveCount = live;
             notifyDataSetChanged();
         }
 
@@ -309,7 +288,7 @@ final class SearchPane extends Pane {
             h.card.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     int p = h.getBindingAdapterPosition();
-                    if (p != RecyclerView.NO_POSITION) open(items, liveCount, p);
+                    if (p != RecyclerView.NO_POSITION) open(items.get(p));
                 }
             });
         }
