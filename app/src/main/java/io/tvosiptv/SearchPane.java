@@ -43,7 +43,7 @@ final class SearchPane extends Pane {
     SearchPane(MainActivity a) {
         super(a);
         act = a;
-        // Each child is cut to its own bounds: a scrolled-out row must not show over the tabs or the keyboard.
+        // Each child is cut to its own bounds: a row scrolled up must not show over the keyboard and the text.
         setClipChildren(true);
 
         query = new QueryView(a);
@@ -76,30 +76,12 @@ final class SearchPane extends Pane {
         addView(rule, rp);
 
         grid = new RecyclerView(a);
-        grid.setLayoutManager(new GridLayoutManager(a, COLUMNS) {
-            /**
-             * The rows move one at a time: the row with the focus stays in the second place (the first row, in the first),
-             * so Down pushes the first row out at the top and Up brings it back.
-             */
-            @Override public boolean requestChildRectangleOnScreen(RecyclerView parent, View child, Rect rect,
-                    boolean immediate) {
-                int p = parent.getChildAdapterPosition(child);
-                if (p == RecyclerView.NO_POSITION) return false;
-                int step = Ui.px(240 + PosterCard.T) + Ui.px(20);
-                int want = parent.getPaddingTop() + (p / COLUMNS >= 1 ? step : 0);
-                int dy = getDecoratedTop(child) - want;
-                if (dy == 0) return false;
-                if (immediate) parent.scrollBy(0, dy);
-                else parent.smoothScrollBy(0, dy);
-                return true;
-            }
-        });
+        grid.setLayoutManager(new GridLayoutManager(a, COLUMNS));
         grid.setClipToPadding(false);
         grid.setClipChildren(true);
         grid.setItemAnimator(null);
         grid.setFocusable(false);
-        // The bottom padding is a row's height: the last row can come up to the second place too.
-        grid.setPadding(Ui.px(90 - 14), Ui.px(20), Ui.px(90 - 14), Ui.px(240 + PosterCard.T + 20));
+        grid.setPadding(Ui.px(90 - 14), Ui.px(24), Ui.px(90 - 14), Ui.px(40));
         grid.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State s) {
                 out.set(Ui.px(14), 0, Ui.px(14), Ui.px(20));
