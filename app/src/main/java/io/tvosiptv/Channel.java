@@ -8,9 +8,18 @@ final class Channel {
     final String url;
     final String epgId;
     final int kind;
+    /** The summary and the one-line info (year, genre, rating) the list gave, "" when none. */
+    final String plot;
+    final String info;
     private volatile String lower;
 
     Channel(String name, String group, String logo, String url, String epgId, int kind) {
+        this(name, group, logo, url, epgId, kind, "", "");
+    }
+
+    Channel(String name, String group, String logo, String url, String epgId, int kind, String plot, String info) {
+        this.plot = plot == null ? "" : plot;
+        this.info = info == null ? "" : info;
         this.name = name;
         this.group = group;
         this.logo = logo;

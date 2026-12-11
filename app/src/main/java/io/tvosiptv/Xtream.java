@@ -108,7 +108,8 @@ final class Xtream {
                 if (id.isEmpty()) continue;
                 String ext = str(o, "container_extension");
                 if (ext.isEmpty()) ext = "mp4";
-                out.add(new Channel(str(o, "name"), groupOf(names, o), str(o, "stream_icon"), prefix + id + "." + ext, "", 1));
+                out.add(new Channel(str(o, "name"), groupOf(names, o), str(o, "stream_icon"), prefix + id + "." + ext, "", 1,
+                        plotOf(o), meta(o)));
             }
             return out;
         } catch (JSONException e) {
@@ -127,7 +128,7 @@ final class Xtream {
                 JSONObject o = list.getJSONObject(i);
                 String id = str(o, "series_id");
                 if (id.isEmpty()) continue;
-                out.add(new Channel(str(o, "name"), groupOf(names, o), str(o, "cover"), "series:" + id, "", 2));
+                out.add(new Channel(str(o, "name"), groupOf(names, o), str(o, "cover"), "series:" + id, "", 2, plotOf(o), meta(o)));
             }
             return out;
         } catch (JSONException e) {
@@ -141,6 +142,7 @@ final class Xtream {
         String date = str(info, "releasedate");
         if (date.isEmpty()) date = str(info, "release_date");
         if (date.isEmpty()) date = str(info, "releaseDate");
+        if (date.isEmpty()) date = str(info, "year");
         if (date.length() >= 4) add(b, date.substring(0, 4));
         add(b, str(info, "genre"));
         String dur = str(info, "duration");

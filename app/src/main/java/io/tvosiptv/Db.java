@@ -1,0 +1,38 @@
+package io.tvosiptv;
+
+import android.content.Context;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+
+/** The playlist on the TV: one row per channel, film or series, one per episode of an M3U series. Never opened on the UI thread. */
+final class Db extends SQLiteOpenHelper {
+    private static Db one;
+
+    private Db(Context c) {
+        super(c, "library.db", null, 1);
+    }
+
+    static synchronized SQLiteDatabase get(Context c) {
+        if (one == null) one = new Db(c.getApplicationContext());
+        return one.getWritableDatabase();
+    }
+
+    @Override public void onConfigure(SQLiteDatabase db) {
+        // Readers (a page opening) don't wait for the playlist being written.
+        db.enableWriteAheadLogging();
+    }
+
+    @Override public void onCreate(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE item(id INTEGER PRIMARY KEY AUTOINCREMENT, kind INTEGER NOT NULL, grp TEXT NOT NULL, "
+                + "pos INTEGER NOT NULL, name TEXT NOT NULL, lower TEXT NOT NULL, logo TEXT NOT NULL, url TEXT NOT NULL, "
+                + "epg TEXT NOT NULL, plot TEXT NOT NULL, info TEXT NOT NULL)");
+        db.execSQL("CREATE INDEX item_kind_group ON item(kind, grp, pos)");
+        db.execSQL("CREATE TABLE episode(series TEXT NOT NULL, season INTEGER NOT NULL, num INTEGER NOT NULL, "
+                + "title TEXT NOT NULL, url TEXT NOT NULL)");
+        db.execSQL("CREATE INDEX episode_series ON episode(series)");
+    }
+
+    @Override public void onUpgrade(SQLiteDatabase db, int from, int to) {
+        // Version 1 only.
+    }
+}

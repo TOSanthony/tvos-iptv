@@ -20,6 +20,7 @@ public class MainActivity extends Activity {
         Prefs.init(this);
         Ui.init(this);
         Look.apply(this);
+        Library.init(this);
         Updates.init(this);
         root = new FrameLayout(this);
         root.setClipChildren(false);

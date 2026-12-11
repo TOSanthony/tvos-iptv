@@ -1,23 +1,22 @@
 package io.tvosiptv;
 
 import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteStatement;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.LruCache;
 
 import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,25 +26,25 @@ import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The channels, kept on the TV so the app opens at once, and read again when the person asks. */
+/**
+ * The playlist, kept on the TV in a database (`Db`) so the app opens at once: the live channels and the names of the groups are
+ * read at start; the films and series of a group only when it is shown. Read again from the server when the person asks.
+ */
 final class Library {
     interface Done {
         /** error is null when it worked. */
         void done(String error);
     }
 
-    /** Live channels by group, in the order the playlist lists them. */
+    /** Live channels by group, in the order the playlist lists them (the groups switched off left out). */
     static volatile Map<String, List<Channel>> live = new LinkedHashMap<String, List<Channel>>();
     static volatile int total = 0;
     /** The saved playlist was read (or there is none): the screens can be built. */
     static volatile boolean ready = false;
-    /** Movies and series by category, as the playlist lists them. */
-    static volatile Map<String, List<Channel>> movies = new LinkedHashMap<String, List<Channel>>();
-    static volatile Map<String, List<Channel>> shows = new LinkedHashMap<String, List<Channel>>();
-    /** The episodes of a series made from an M3U list, by the series' key ("mseries:" address). */
-    static volatile Map<String, List<Episode>> episodes = new HashMap<String, List<Episode>>();
+    /** Goes up each time the playlist changes, so a screen knows its lists are old. */
+    static volatile int version = 0;
 
-    /** Every group name of TV, Films, Séries, hidden or not: the lists in Réglages show them all. */
+    /** Every group name of TV, Films, Séries, hidden or not, in the playlist's order. */
     private static volatile List<String> names0 = new ArrayList<String>();
     private static volatile List<String> names1 = new ArrayList<String>();
     private static volatile List<String> names2 = new ArrayList<String>();
@@ -64,144 +63,269 @@ final class Library {
     /** "Show name S01E02 Title" in an M3U list. */
     private static final Pattern SXE = Pattern.compile("^(.*?)[\\s._-]*[Ss](\\d{1,3})\\s*[Ee](\\d{1,4})\\b[\\s._:-]*(.*)$");
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    /** The last few groups of films or series opened, so going back to one costs nothing. */
+    private static final LruCache<String, List<Channel>> GROUPS = new LruCache<String, List<Channel>>(8);
+    private static final String COLS = "grp,name,logo,url,epg,plot,info";
+    private static Context app;
 
     private Library() {}
 
-    private static File file(Context c) {
+    static void init(Context c) {
+        app = c.getApplicationContext();
+    }
+
+    private static File tsv(Context c) {
         return new File(c.getFilesDir(), "channels.tsv");
     }
 
+    /** At start, off the UI thread: the live channels and the groups' names (and the old file, once, into the database). */
     static void load(Context c) {
-        File f = file(c);
-        if (!f.exists()) {
-            ready = true;
-            return;
-        }
+        init(c);
         try {
-            BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"), 1 << 16);
-            List<Channel> list = new ArrayList<Channel>();
-            String line;
-            try {
-                while ((line = r.readLine()) != null) {
-                    String[] p = line.split("\t", -1);
-                    if (p.length < 6) continue;
-                    list.add(new Channel(p[0], p[1], p[2].isEmpty() ? null : p[2], p[3], p[4], Integer.parseInt(p[5])));
+            SQLiteDatabase db = Db.get(app);
+            File old = tsv(app);
+            if (old.exists()) {
+                // A playlist saved by an earlier version: kept in the database from now on.
+                try {
+                    if (!hasItems(db)) store(readTsv(old));
+                } catch (Exception e) {
+                    // Damaged: the playlist is read again from the server.
                 }
-            } finally {
-                r.close();
+                old.delete();
             }
-            set(list);
-            ready = true;
-        } catch (IOException e) {
-            // A damaged cache is just read again from the server.
-        } catch (NumberFormatException e) {
-            // Same.
+            readAll(db);
+        } catch (Exception e) {
+            // No database: the screens show an empty list, "Mettre à jour la liste" fills it.
         }
         ready = true;
     }
 
-    private static String clean(String s) {
-        return s == null ? "" : s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ');
+    private static boolean hasItems(SQLiteDatabase db) {
+        Cursor c = db.rawQuery("SELECT 1 FROM item LIMIT 1", null);
+        try {
+            return c.moveToFirst();
+        } finally {
+            c.close();
+        }
     }
 
-    private static void save(Context c, List<Channel> list) throws IOException {
-        File tmp = new File(c.getFilesDir(), "channels.tsv.tmp");
-        BufferedWriter w = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(tmp), "UTF-8"), 1 << 16);
+    private static List<Channel> readTsv(File f) throws IOException {
+        BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"), 1 << 16);
+        List<Channel> list = new ArrayList<Channel>();
         try {
-            for (Channel ch : list) {
-                w.write(clean(ch.name) + "\t" + clean(ch.group) + "\t" + clean(ch.logo) + "\t" + clean(ch.url) + "\t"
-                        + clean(ch.epgId) + "\t" + ch.kind + "\n");
+            String line;
+            while ((line = r.readLine()) != null) {
+                String[] p = line.split("\t", -1);
+                if (p.length < 6) continue;
+                try {
+                    list.add(new Channel(p[0], p[1], p[2].isEmpty() ? null : p[2], p[3], p[4], Integer.parseInt(p[5])));
+                } catch (NumberFormatException e) {
+                    // A bad line is skipped.
+                }
             }
         } finally {
-            w.close();
+            r.close();
         }
-        if (!tmp.renameTo(file(c))) throw new IOException("Écriture impossible");
+        return list;
     }
 
-    private static void add(Map<String, List<Channel>> m, Channel ch) {
-        List<Channel> l = m.get(ch.group);
-        if (l == null) {
-            l = new ArrayList<Channel>();
-            m.put(ch.group, l);
-        }
-        l.add(ch);
+    private static void readAll(SQLiteDatabase db) {
+        readLive(db);
+        names0 = groupsOf(db, 0);
+        names1 = groupsOf(db, 1);
+        names2 = groupsOf(db, 2);
+        GROUPS.evictAll();
+        version++;
     }
 
-    private static void set(List<Channel> all) {
+    /** The live channels by group, without the groups the person switched off. */
+    private static void readLive(SQLiteDatabase db) {
         LinkedHashMap<String, List<Channel>> g = new LinkedHashMap<String, List<Channel>>();
-        LinkedHashMap<String, List<Channel>> mv = new LinkedHashMap<String, List<Channel>>();
-        LinkedHashMap<String, List<Channel>> sh = new LinkedHashMap<String, List<Channel>>();
-        HashMap<String, List<Episode>> eps = new HashMap<String, List<Episode>>();
-        // A group the person hides is ignored here: its channels are not kept, so its pictures are never asked for.
-        Set<String> h0 = Prefs.hidden(0);
-        Set<String> h1 = Prefs.hidden(1);
-        Set<String> h2 = Prefs.hidden(2);
-        java.util.LinkedHashSet<String> n0 = new java.util.LinkedHashSet<String>();
-        java.util.LinkedHashSet<String> n1 = new java.util.LinkedHashSet<String>();
-        java.util.LinkedHashSet<String> n2 = new java.util.LinkedHashSet<String>();
+        Set<String> hidden = Prefs.hidden(0);
         int n = 0;
-        for (Channel ch : all) {
-            if (ch.kind == 0) {
-                n0.add(ch.group);
-                if (h0.contains(ch.group)) continue;
-                add(g, ch);
-                n++;
-            } else if (ch.kind == 1) {
-                n1.add(ch.group);
-                if (h1.contains(ch.group)) continue;
-                add(mv, ch);
-            } else {
-                n2.add(ch.group);
-                if (h2.contains(ch.group)) continue;
-                if (ch.url.startsWith("series:")) {
-                    add(sh, ch);
-                    continue;
-                }
-                // An M3U list gives every episode as its own entry: gather them by series.
-                String series = ch.name == null ? "" : ch.name.trim();
-                int season = 1;
-                int num = 1;
-                String title = "";
-                Matcher m = SXE.matcher(series);
-                if (m.matches() && !m.group(1).trim().isEmpty()) {
-                    series = m.group(1).trim();
-                    season = Integer.parseInt(m.group(2));
-                    num = Integer.parseInt(m.group(3));
-                    title = m.group(4).trim();
-                }
-                String key = "mseries:" + ch.group + "\u0001" + series;
-                List<Episode> l = eps.get(key);
+        Cursor c = db.rawQuery("SELECT " + COLS + " FROM item WHERE kind=0 ORDER BY pos", null);
+        try {
+            while (c.moveToNext()) {
+                if (hidden.contains(c.getString(0))) continue;
+                Channel ch = row(c, 0);
+                List<Channel> l = g.get(ch.group);
                 if (l == null) {
-                    l = new ArrayList<Episode>();
-                    eps.put(key, l);
-                    add(sh, new Channel(series, ch.group, ch.logo, key, "", 2));
+                    l = new ArrayList<Channel>();
+                    g.put(ch.group, l);
                 }
-                l.add(new Episode(season, num, title, ch.url, ""));
+                l.add(ch);
+                n++;
             }
-        }
-        names0 = new ArrayList<String>(n0);
-        names1 = new ArrayList<String>(n1);
-        names2 = new ArrayList<String>(n2);
-        for (List<Episode> l : eps.values()) {
-            Collections.sort(l, new Comparator<Episode>() {
-                @Override public int compare(Episode a, Episode b) {
-                    return a.season != b.season ? (a.season < b.season ? -1 : 1) : (a.number < b.number ? -1 : a.number > b.number ? 1 : 0);
-                }
-            });
+        } finally {
+            c.close();
         }
         total = n;
         live = g;
-        movies = mv;
-        shows = sh;
-        episodes = eps;
     }
 
-    /** Builds the lists again from the saved playlist (after a group was hidden or shown), off the UI thread. */
+    private static List<String> groupsOf(SQLiteDatabase db, int kind) {
+        List<String> out = new ArrayList<String>();
+        Cursor c = db.rawQuery("SELECT grp FROM item WHERE kind=? GROUP BY grp ORDER BY MIN(pos)", new String[]{String.valueOf(kind)});
+        try {
+            while (c.moveToNext()) out.add(c.getString(0));
+        } finally {
+            c.close();
+        }
+        return out;
+    }
+
+    private static Channel row(Cursor c, int kind) {
+        String logo = c.getString(2);
+        return new Channel(c.getString(1), c.getString(0), logo == null || logo.isEmpty() ? null : logo, c.getString(3),
+                c.getString(4), kind, c.getString(5), c.getString(6));
+    }
+
+    /** The films (1) or series (2) of one group. Off the UI thread; the last few groups are kept in memory. */
+    static List<Channel> items(int kind, String group) {
+        String key = kind + "\u0001" + group;
+        List<Channel> l = GROUPS.get(key);
+        if (l != null) return l;
+        l = new ArrayList<Channel>();
+        try {
+            Cursor c = Db.get(app).rawQuery("SELECT " + COLS + " FROM item WHERE kind=? AND grp=? ORDER BY pos",
+                    new String[]{String.valueOf(kind), group});
+            try {
+                while (c.moveToNext()) l.add(row(c, kind));
+            } finally {
+                c.close();
+            }
+        } catch (Exception e) {
+            // An empty group.
+        }
+        GROUPS.put(key, l);
+        return l;
+    }
+
+    /** The same, when it is already in memory (so the UI thread can show it at once), else null. */
+    static List<Channel> cachedItems(int kind, String group) {
+        return GROUPS.get(kind + "\u0001" + group);
+    }
+
+    /** Films or series whose name has every word (lower case), in the playlist's order, never from a group in hidden. */
+    static List<Channel> search(int kind, String[] words, Set<String> hidden, int max) {
+        List<Channel> out = new ArrayList<Channel>();
+        StringBuilder q = new StringBuilder("SELECT " + COLS + " FROM item WHERE kind=?");
+        String[] args = new String[1 + words.length];
+        args[0] = String.valueOf(kind);
+        for (int i = 0; i < words.length; i++) {
+            q.append(" AND instr(lower,?)>0");
+            args[i + 1] = words[i];
+        }
+        q.append(" ORDER BY pos");
+        try {
+            Cursor c = Db.get(app).rawQuery(q.toString(), args);
+            try {
+                while (out.size() < max && c.moveToNext()) {
+                    if (!hidden.contains(c.getString(0))) out.add(row(c, kind));
+                }
+            } finally {
+                c.close();
+            }
+        } catch (Exception e) {
+            // Nothing found.
+        }
+        return out;
+    }
+
+    /** The episodes of a series made from an M3U list (its "mseries:" address), in order. Off the UI thread. */
+    static List<Episode> episodesOf(String key) {
+        List<Episode> out = new ArrayList<Episode>();
+        try {
+            Cursor c = Db.get(app).rawQuery("SELECT season,num,title,url FROM episode WHERE series=? ORDER BY season,num",
+                    new String[]{key});
+            try {
+                while (c.moveToNext()) out.add(new Episode(c.getInt(0), c.getInt(1), c.getString(2), c.getString(3), ""));
+            } finally {
+                c.close();
+            }
+        } catch (Exception e) {
+            // No episodes.
+        }
+        return out;
+    }
+
+    private static void bind(SQLiteStatement st, int i, String s) {
+        st.bindString(i, s == null ? "" : s);
+    }
+
+    /** Replaces the saved playlist, in one transaction. An M3U list gives every episode as an entry: they are gathered by series. */
+    private static void store(List<Channel> all) {
+        SQLiteDatabase db = Db.get(app);
+        db.beginTransaction();
+        try {
+            db.execSQL("DELETE FROM item");
+            db.execSQL("DELETE FROM episode");
+            SQLiteStatement ins = db.compileStatement("INSERT INTO item(kind,grp,pos,name,lower,logo,url,epg,plot,info) VALUES(?,?,?,?,?,?,?,?,?,?)");
+            SQLiteStatement ep = db.compileStatement("INSERT INTO episode(series,season,num,title,url) VALUES(?,?,?,?,?)");
+            HashSet<String> made = new HashSet<String>();
+            long pos = 0;
+            for (Channel ch : all) {
+                if (ch.kind == 2 && !ch.url.startsWith("series:")) {
+                    String series = ch.name == null ? "" : ch.name.trim();
+                    int season = 1;
+                    int num = 1;
+                    String title = "";
+                    Matcher m = SXE.matcher(series);
+                    if (m.matches() && !m.group(1).trim().isEmpty()) {
+                        series = m.group(1).trim();
+                        season = Integer.parseInt(m.group(2));
+                        num = Integer.parseInt(m.group(3));
+                        title = m.group(4).trim();
+                    }
+                    String key = "mseries:" + ch.group + "\u0001" + series;
+                    if (made.add(key)) {
+                        insert(ins, 2, ch.group, pos++, series, ch.logo, key, "", "", "");
+                    }
+                    ep.clearBindings();
+                    bind(ep, 1, key);
+                    ep.bindLong(2, season);
+                    ep.bindLong(3, num);
+                    bind(ep, 4, title);
+                    bind(ep, 5, ch.url);
+                    ep.executeInsert();
+                } else {
+                    insert(ins, ch.kind, ch.group, pos++, ch.name, ch.logo, ch.url, ch.epgId, ch.plot, ch.info);
+                }
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private static void insert(SQLiteStatement st, int kind, String group, long pos, String name, String logo, String url,
+                               String epg, String plot, String info) {
+        String n = name == null ? "" : name;
+        st.clearBindings();
+        st.bindLong(1, kind);
+        bind(st, 2, group);
+        st.bindLong(3, pos);
+        bind(st, 4, n);
+        bind(st, 5, n.toLowerCase(java.util.Locale.ROOT));
+        bind(st, 6, logo);
+        bind(st, 7, url);
+        bind(st, 8, epg);
+        bind(st, 9, plot);
+        bind(st, 10, info);
+        st.executeInsert();
+    }
+
+    /** Builds the live lists again (after a group was hidden or shown), off the UI thread. */
     static void reapply(Context ctx) {
-        final Context app = ctx.getApplicationContext();
+        init(ctx);
         IO.execute(new Runnable() {
             @Override public void run() {
-                load(app);
+                try {
+                    // Only the live lists drop the groups switched off here; Films and Séries filter theirs when shown.
+                    readLive(Db.get(app));
+                } catch (Exception e) {
+                    // Kept as they were.
+                }
                 MAIN.post(new Runnable() {
                     @Override public void run() {
                         Runnable r = changed;
@@ -267,7 +391,7 @@ final class Library {
 
     /** Reads the playlist from the source off the UI thread. A source that works is kept as the TV's. */
     static void refresh(final Context ctx, final Source s, final Done cb) {
-        final Context app = ctx.getApplicationContext();
+        init(ctx);
         IO.execute(new Runnable() {
             @Override public void run() {
                 String error = null;
@@ -296,8 +420,9 @@ final class Library {
                         }
                     }
                     if (list.isEmpty()) throw new IOException("La liste est vide");
-                    save(app, list);
-                    set(list);
+                    store(list);
+                    readAll(Db.get(app));
+                    ready = true;
                     s.save();
                     Prefs.setUpdated(System.currentTimeMillis());
                 } catch (Exception e) {

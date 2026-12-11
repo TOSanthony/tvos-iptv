@@ -51,23 +51,30 @@ Sister project: TOSanthony/free-my-tv (the tvOS-style home screen); its measurem
 - `DetailActivity`: a movie's page (Lecture / Reprendre / Depuis le début) or a series' (seasons, episodes). Xtream gives
   the summary and episodes at open time (`get_vod_info`, `get_series_info`, off the UI thread through `Library.background`);
   an M3U list's episodes are gathered by series from names like "Show S01E02" (`Library.set`, `Library.episodes`).
-- Data: `Source` (what the person signed in with) → `Library.refresh` → `M3u` or `Xtream` → `channels.tsv` in the app's
-  files, read again at start (`Library.load`). `Channel.kind`: 0 live, 1 movie, 2 series. An Xtream series is stored as
-  address `series:<id>`; its episodes are not stored. A server without films or series, or failing there, still gives its channels.
-  A group hidden in Réglages is dropped in `Library.set` (its channels are not kept, so its pictures are never asked
-  for); `Library.groupNames(kind)` still lists it, and `Library.reapply` rebuilds from `channels.tsv` when the person leaves the groups.
+- Data: `Source` (what the person signed in with) → `Library.refresh` → `M3u` or `Xtream` → SQLite (`Db`, `library.db`: table `item`
+  with kind, group, position, name, lower-case name, logo, address, EPG id, summary, one-line info; table `episode` for the episodes
+  of M3U series). `Channel.kind`: 0 live, 1 movie, 2 series. At start (`Library.load`, off the UI thread) only the live channels and
+  the groups' names are read; a group of films or series is read when shown (`Library.items`, last 8 groups kept in memory, `cachedItems`
+  for the UI thread), the search is `Library.search` (`instr` on the lower-case name). The summary, year/genre/rating line
+  (`Xtream.meta`) that `get_series` and `get_vod_streams` already carry are kept with each title (`Channel.plot`, `Channel.info`) and
+  shown on the page before the server answers. An old `channels.tsv` is imported once, then deleted. An Xtream series is stored as
+  address `series:<id>`; its episodes come at open time (`Http.cached`, 7 days); an M3U series' episodes are in `episode`
+  (`Library.episodesOf`). A server without films or series, or failing there, still gives its channels.
+  A group hidden in Réglages: TV drops it in `Library.readLive`; Films and Séries list it in Réglages (`Library.groupNames(kind)`)
+  and `VodPane` leaves it out (`Prefs.hidden(kind)`). `Library.version` goes up when the playlist is read again.
 
 - Sounds: `Click` is Free My TV's launcher click (a synthesized "tock" in a SoundPool, on its own thread): `HomeScreen` plays
   it when the focus moves and on OK; never in the player. Réglages "Sons de navigation" (`sounds`, on by default).
 
-- Speed: the saved playlist is read off the UI thread (`Library.ready`, "Chargement…" until `MainActivity` can build the home screen).
+- Speed: the saved playlist is read off the UI thread (`Library.ready`, "Chargement…" until `MainActivity` can build the home screen);
+  never open `Db` or call `Library.items` / `search` / `episodesOf` on the UI thread.
   `Images` keeps on the TV a light copy (at most 400x600, JPEG or PNG when transparent), brings the memory copy down to the card's
   size, decodes on background-priority threads, and `warm` fetches the two rows below a grid's first poster one at a time after
-  what is on screen. Grid cards set their listeners once (`onCreateViewHolder`), not at every bind. `Channel.lower()` serves the search.
+  what is on screen. Grid cards set their listeners once (`onCreateViewHolder`), not at every bind. 
 
 - Fewer requests to the provider (bans): `DiskCache` keeps pictures (`Images`, 150 MB, oldest out, a failed one is not asked again for a day)
   and film/series pages (`Http.cached`, 7 days, the old copy is used when the server fails) in the app's cache folder, named by a
-  hash of the address (never the address: it holds the password). The playlist itself is `channels.tsv`, refreshed only on request.
+  hash of the address (never the address: it holds the password). The playlist itself is in `library.db`, refreshed only on request.
 
 ## Next steps (the person's plan)
 

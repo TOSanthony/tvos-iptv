@@ -34,7 +34,11 @@ final class VodPane extends Pane {
     private final RecyclerView grid;
     private final PosterAdapter posters = new PosterAdapter();
     private final TextView empty;
-    private Map<String, List<Channel>> data;
+    private int seenVersion = -1;
+    private int gridGen = 0;
+    /** The poster list of the shown category is being read: a focus asked meanwhile waits for it. */
+    private boolean loadingGrid = false;
+    private boolean wantFocus = false;
     private List<String> names = new ArrayList<String>();
     private Set<String> hiddenSeen = new HashSet<String>();
     private int sel = 0;
@@ -97,14 +101,13 @@ final class VodPane extends Pane {
 
     /** Reads the categories again, only when the list was read again or the shown groups changed: keeps the place otherwise. */
     private void reload() {
-        Map<String, List<Channel>> now = kind == 1 ? Library.movies : Library.shows;
         Set<String> hid = Prefs.hidden(kind);
-        if (now == data && hid.equals(hiddenSeen)) return;
+        if (seenVersion == Library.version && hid.equals(hiddenSeen)) return;
         String keep = sel < names.size() ? names.get(sel) : null;
-        data = now;
+        seenVersion = Library.version;
         hiddenSeen = hid;
         names = new ArrayList<String>();
-        for (String n : now.keySet()) if (!hid.contains(n)) names.add(n);
+        for (String n : Library.groupNames(kind)) if (!hid.contains(n)) names.add(n);
         sel = keep != null && names.contains(keep) ? names.indexOf(keep) : 0;
         list.getAdapter().notifyDataSetChanged();
         showCategory();
@@ -116,11 +119,40 @@ final class VodPane extends Pane {
         markSelected();
     }
 
+    /** The posters of the shown category: at once when it is in memory, else read from the database off the UI thread. */
     private void updateGrid() {
-        List<Channel> l = null;
-        if (sel < names.size()) l = data.get(names.get(sel));
-        posters.setItems(l == null ? new ArrayList<Channel>() : l);
-        grid.scrollToPosition(0);
+        final int mine = ++gridGen;
+        if (sel >= names.size()) {
+            loadingGrid = false;
+            posters.setItems(new ArrayList<Channel>());
+            return;
+        }
+        final String group = names.get(sel);
+        List<Channel> now = Library.cachedItems(kind, group);
+        if (now != null) {
+            loadingGrid = false;
+            posters.setItems(now);
+            grid.scrollToPosition(0);
+            return;
+        }
+        loadingGrid = true;
+        Library.background(new Runnable() {
+            @Override public void run() {
+                final List<Channel> l = Library.items(kind, group);
+                Library.ui(new Runnable() {
+                    @Override public void run() {
+                        if (mine != gridGen) return;
+                        loadingGrid = false;
+                        posters.setItems(l);
+                        grid.scrollToPosition(0);
+                        if (wantFocus) {
+                            wantFocus = false;
+                            focusGrid();
+                        }
+                    }
+                });
+            }
+        });
     }
 
     /** The category being shown is grey while the focus is elsewhere (in the grid); on the list the focus is the only mark. */
@@ -165,6 +197,10 @@ final class VodPane extends Pane {
 
     /** The focus goes to the first poster, once the grid has been laid out with the category's posters. */
     private void focusGrid() {
+        if (loadingGrid) {
+            wantFocus = true;
+            return;
+        }
         grid.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
             @Override public void onGlobalLayout() {
                 grid.getViewTreeObserver().removeOnGlobalLayoutListener(this);

@@ -220,8 +220,8 @@ final class SearchPane extends Pane {
             @Override public void run() {
                 // Films and series only, and never the groups switched off in Réglages.
                 List<Channel> out = new ArrayList<Channel>();
-                collect(Library.movies, Prefs.hidden(1), words, out);
-                collect(Library.shows, Prefs.hidden(2), words, out);
+                out.addAll(Library.search(1, words, Prefs.hidden(1), MAX_VOD));
+                out.addAll(Library.search(2, words, Prefs.hidden(2), MAX_VOD));
                 final List<Channel> found = out;
                 Library.ui(new Runnable() {
                     @Override public void run() {
@@ -234,27 +234,6 @@ final class SearchPane extends Pane {
                 });
             }
         });
-    }
-
-    private static void collect(Map<String, List<Channel>> map, Set<String> hidden, String[] words, List<Channel> out) {
-        int n = 0;
-        for (Map.Entry<String, List<Channel>> e : map.entrySet()) {
-            if (hidden.contains(e.getKey())) continue;
-            for (Channel c : e.getValue()) {
-                if (n >= MAX_VOD) return;
-                if (matches(c, words)) {
-                    out.add(c);
-                    n++;
-                }
-            }
-        }
-    }
-
-    private static boolean matches(Channel c, String[] words) {
-        if (c.name == null) return false;
-        String n = c.lower();
-        for (String w : words) if (!n.contains(w)) return false;
-        return true;
     }
 
     private void open(Channel c) {

@@ -104,6 +104,9 @@ public class DetailActivity extends Activity {
         else buildMovie(col);
 
         setContentView(root);
+        // The list already gave a summary and a line of info: shown at once, the server completes them.
+        metaView.setText(ch.info);
+        plotView.setText(ch.plot);
         load();
     }
 
@@ -179,10 +182,17 @@ public class DetailActivity extends Activity {
     private void load() {
         if (series) {
             if (ch.url.startsWith("mseries:")) {
-                Detail d = new Detail();
-                List<Episode> l = Library.episodes.get(ch.url);
-                if (l != null) d.episodes.addAll(l);
-                loaded(d, null);
+                Library.background(new Runnable() {
+                    @Override public void run() {
+                        final Detail d = new Detail();
+                        d.episodes.addAll(Library.episodesOf(ch.url));
+                        Library.ui(new Runnable() {
+                            @Override public void run() {
+                                if (!isDestroyed()) loaded(d, null);
+                            }
+                        });
+                    }
+                });
                 return;
             }
             final String id = ch.url.startsWith("series:") ? ch.url.substring(7) : "";
@@ -239,9 +249,11 @@ public class DetailActivity extends Activity {
             plotView.setText("Impossible de lire les épisodes (" + err + ").");
             return;
         }
-        metaView.setText(d.meta);
-        plotView.setText(d.plot);
-        if (d.plot.isEmpty()) tmdbPlot();
+        // What the server says now, else what the list already gave.
+        String plot = d.plot.isEmpty() ? ch.plot : d.plot;
+        metaView.setText(d.meta.isEmpty() ? ch.info : d.meta);
+        plotView.setText(plot);
+        if (plot.isEmpty()) tmdbPlot();
         if (!series) return;
         all.clear();
         all.addAll(d.episodes);
