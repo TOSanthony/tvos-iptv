@@ -8,5 +8,7 @@ final class Detail {
     String plot = "";
     /** Year, genre, length, rating: one line. */
     String meta = "";
+    /** A wide picture of the film (backdrop), "" when the server gives none. */
+    String backdrop = "";
     final List<Episode> episodes = new ArrayList<Episode>();
 }

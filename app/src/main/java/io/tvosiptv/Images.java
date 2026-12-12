@@ -95,6 +95,41 @@ final class Images {
         });
     }
 
+    /** A big picture (a film's backdrop) kept at up to 1280x720, apart from the light copies of posters. */
+    static void wide(final String url, final Got cb) {
+        POOL.execute(new Runnable() {
+            @Override public void run() {
+                final String key = url + "#wide";
+                Bitmap b = CACHE.get(key);
+                try {
+                    if (b == null && !BAD.contains(key)) {
+                        byte[] data = DiskCache.read(DiskCache.IMAGES, key);
+                        if (data != null) {
+                            b = decode(data, 1280, 720);
+                        } else {
+                            byte[] raw = Http.bytes(url, 6 << 20);
+                            if (raw != null) {
+                                b = decode(raw, 1280, 720);
+                                if (b != null) store(key, b);
+                            }
+                        }
+                        if (b != null) CACHE.put(key, b);
+                        else BAD.add(key);
+                    }
+                } catch (Exception e) {
+                    b = null;
+                } catch (OutOfMemoryError e) {
+                    b = null;
+                    CACHE.evictAll();
+                }
+                final Bitmap got = b;
+                if (got != null) MAIN.post(new Runnable() {
+                    @Override public void run() { cb.got(url, got); }
+                });
+            }
+        });
+    }
+
     /** Memory, then the TV, then the server (a picture never seen). Off the UI thread. */
     private static Bitmap fetch(String url, int maxW, int maxH) {
         Bitmap b = CACHE.get(url);

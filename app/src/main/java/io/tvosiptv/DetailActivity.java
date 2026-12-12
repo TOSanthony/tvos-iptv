@@ -8,6 +8,7 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -38,6 +39,7 @@ public class DetailActivity extends Activity {
     private final List<Integer> seasonNums = new ArrayList<Integer>();
     private List<Episode> cur = new ArrayList<Episode>();
     private int season = -1;
+    private android.widget.ImageView backdropView;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -55,6 +57,15 @@ public class DetailActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Look.bg());
         root.setClipChildren(false);
+        if (!series) {
+            buildMovieScreen(root);
+            setContentView(root);
+            getWindow().getDecorView().setSoundEffectsEnabled(false);   // no Android navigation sounds
+            metaView.setText(ch.info);
+            plotView.setText(ch.plot);
+            load();
+            return;
+        }
 
         PosterCard poster = new PosterCard(this, 330, 495, false);
         poster.bind(ch);
@@ -109,6 +120,122 @@ public class DetailActivity extends Activity {
         metaView.setText(ch.info);
         plotView.setText(ch.plot);
         load();
+    }
+
+    /** A film's page, as tvOS's info panel: its backdrop full screen, a panel at the bottom (poster, summary, buttons). */
+    private void buildMovieScreen(FrameLayout root) {
+        root.setBackgroundColor(0xFF000000);
+        backdropView = new android.widget.ImageView(this);
+        backdropView.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);   // edge to edge, never zoomed or cropped
+        root.addView(backdropView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        View panel = new View(this);
+        android.graphics.drawable.GradientDrawable pd = new android.graphics.drawable.GradientDrawable();
+        pd.setColor(0xCC101010);
+        pd.setCornerRadius(Ui.pf(36));
+        panel.setBackground(pd);
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(245), Gravity.BOTTOM);
+        pl.leftMargin = Ui.px(80);
+        pl.rightMargin = Ui.px(80);
+        pl.bottomMargin = Ui.px(60);
+        root.addView(panel, pl);
+
+        // The poster, whole, in the 367 x 206 box.
+        android.widget.ImageView pic = new android.widget.ImageView(this);
+        pic.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        FrameLayout.LayoutParams ppic = new FrameLayout.LayoutParams(Ui.px(367), Ui.px(206), Gravity.BOTTOM | Gravity.LEFT);
+        ppic.leftMargin = Ui.px(100);
+        ppic.bottomMargin = Ui.px(80);
+        root.addView(pic, ppic);
+        if (ch.logo != null && ch.logo.startsWith("http")) {
+            android.graphics.Bitmap have = Images.peek(ch.logo);
+            if (have != null) {
+                pic.setImageBitmap(have);
+            } else {
+                final android.widget.ImageView target = pic;
+                Images.load(ch.logo, 400, 600, new Images.Got() {
+                    @Override public void got(String u, android.graphics.Bitmap b) {
+                        if (!isDestroyed()) target.setImageBitmap(b);
+                    }
+                });
+            }
+        }
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setClipChildren(false);
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(Ui.px(800), Ui.px(205), Gravity.BOTTOM | Gravity.LEFT);
+        cp.leftMargin = Ui.px(507);
+        cp.bottomMargin = Ui.px(80);
+        root.addView(col, cp);
+
+        TextView title = new TextView(this);
+        title.setText(ch.name);
+        title.setTextColor(0xFFFFFFFF);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(32));
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        col.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        plotView = new TextView(this);
+        plotView.setTextColor(0xFFB8B8BC);
+        plotView.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(25));
+        plotView.setMaxLines(3);
+        plotView.setEllipsize(TextUtils.TruncateAt.END);
+        plotView.setLineSpacing(Ui.pf(5), 1f);
+        LinearLayout.LayoutParams pv = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pv.topMargin = Ui.px(6);
+        col.addView(plotView, pv);
+
+        metaView = new TextView(this);
+        metaView.setTextColor(0xFFFFFFFF);
+        metaView.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(24));
+        metaView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        metaView.setMaxLines(2);
+        metaView.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams mv = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mv.topMargin = Ui.px(12);
+        col.addView(metaView, mv);
+
+        // The buttons, on the right of the panel: Lecture, and under it Reprendre where the person stopped.
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.VERTICAL);
+        buttons.setGravity(Gravity.CENTER);
+        buttons.setClipChildren(false);
+        play = new PillView(this, "Lecture", 32);
+        play.setMinWidth(Ui.px(360));
+        again = new PillView(this, "Reprendre", 32);
+        again.setMinWidth(Ui.px(360));
+        play.idleFill = 0x88606064;
+        play.idleInk = 0xFFFFFFFF;
+        again.idleFill = 0x88606064;
+        again.idleInk = 0xFFFFFFFF;
+        play.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Resume.set(ch.url, 0L);
+                playMovie();
+            }
+        });
+        again.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                playMovie();
+            }
+        });
+        LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        b1.bottomMargin = Ui.px(34);
+        buttons.addView(play, b1);
+        buttons.addView(again, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.px(400), Ui.px(245), Gravity.BOTTOM | Gravity.RIGHT);
+        bl.rightMargin = Ui.px(105);
+        bl.bottomMargin = Ui.px(60);
+        root.addView(buttons, bl);
+        labels();
+        play.post(new Runnable() {
+            @Override public void run() {
+                play.requestFocus();
+            }
+        });
     }
 
     private void buildMovie(LinearLayout col) {
@@ -258,6 +385,13 @@ public class DetailActivity extends Activity {
         String plot = d.plot.isEmpty() ? ch.plot : d.plot;
         metaView.setText(d.meta.isEmpty() ? ch.info : d.meta);
         plotView.setText(plot);
+        if (backdropView != null && !d.backdrop.isEmpty()) {
+            Images.wide(d.backdrop, new Images.Got() {
+                @Override public void got(String u, android.graphics.Bitmap b) {
+                    if (!isDestroyed()) backdropView.setImageBitmap(b);
+                }
+            });
+        }
         if (plot.isEmpty()) tmdbPlot();
         if (!series) return;
         all.clear();
@@ -315,6 +449,13 @@ public class DetailActivity extends Activity {
 
     private void labels() {
         long r = Resume.get(ch.url);
+        if (backdropView != null) {
+            // The page of a film: Lecture from the start, and under it Reprendre where the person stopped.
+            play.setLabel(r < 0 ? "Revoir" : "Lecture");
+            again.setLabel("Reprendre à " + Resume.time(Math.max(0L, r)));
+            again.setVisibility(r > 0 ? View.VISIBLE : View.GONE);
+            return;
+        }
         play.setLabel(r > 0 ? "Reprendre à " + Resume.time(r) : r < 0 ? "Revoir" : "Lecture");
         again.setVisibility(r > 0 ? View.VISIBLE : View.GONE);
     }

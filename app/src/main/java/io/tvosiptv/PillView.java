@@ -17,6 +17,8 @@ final class PillView extends View {
     FocusListener focusListener;
     /** The focused pill grows a little, except in the tab bar. */
     boolean zoom = true;
+    /** Over a picture: the idle pill gets this fill and text colour (0: none, as in the lists). */
+    int idleFill, idleInk;
 
     private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tx = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -81,6 +83,10 @@ final class PillView extends View {
             bg.setColor(Look.pill());
             c.drawRoundRect(r, rad, rad, bg);
             tx.setColor(Look.pillText());
+        } else if (idleFill != 0) {
+            bg.setColor(idleFill);
+            c.drawRoundRect(r, rad, rad, bg);
+            tx.setColor(idleInk);
         } else {
             tx.setColor(Look.text());
         }

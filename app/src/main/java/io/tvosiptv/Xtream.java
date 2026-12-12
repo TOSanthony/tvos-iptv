@@ -286,6 +286,10 @@ final class Xtream {
             if (info != null) {
                 d.plot = plotOf(info);
                 d.meta = meta(info);
+                JSONArray bd = info.optJSONArray("backdrop_path");
+                if (bd != null && bd.length() > 0) d.backdrop = bd.optString(0, "").trim();
+                else d.backdrop = str(info, "backdrop_path");
+                if (!d.backdrop.startsWith("http")) d.backdrop = "";
             }
         } catch (JSONException e) {
             throw new IOException("Réponse inattendue du serveur");
