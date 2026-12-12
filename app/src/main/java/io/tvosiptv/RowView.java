@@ -23,7 +23,7 @@ final class RowView extends View {
     RowView(Context c) {
         super(c);
         setFocusable(true);
-        setSoundEffectsEnabled(false);   // only the launcher-style click (Click), never Android\'s
+        setSoundEffectsEnabled(false);   // only the launcher-style click (Click), never Android's
         setClickable(true);
         tx.setTextSize(Ui.pf(34));
         tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));

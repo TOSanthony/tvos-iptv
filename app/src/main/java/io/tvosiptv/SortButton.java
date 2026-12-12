@@ -19,7 +19,7 @@ final class SortButton extends View {
     SortButton(Context c) {
         super(c);
         setFocusable(true);
-        setSoundEffectsEnabled(false);   // only the launcher-style click (Click), never Android\'s
+        setSoundEffectsEnabled(false);   // only the launcher-style click (Click), never Android's
         setClickable(true);
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);

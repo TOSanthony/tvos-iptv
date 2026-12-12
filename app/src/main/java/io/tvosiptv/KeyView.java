@@ -30,7 +30,7 @@ final class KeyView extends View {
         this.label = label;
         this.type = type;
         setFocusable(true);
-        setSoundEffectsEnabled(false);   // only the launcher-style click (Click), never Android\'s
+        setSoundEffectsEnabled(false);   // only the launcher-style click (Click), never Android's
         setClickable(true);
         tx.setTextAlign(Paint.Align.CENTER);
         tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));

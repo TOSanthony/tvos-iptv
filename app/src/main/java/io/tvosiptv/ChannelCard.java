@@ -39,7 +39,7 @@ final class ChannelCard extends View {
     ChannelCard(Context c) {
         super(c);
         setFocusable(true);
-        setSoundEffectsEnabled(false);   // only the launcher-style click (Click), never Android\'s
+        setSoundEffectsEnabled(false);   // only the launcher-style click (Click), never Android's
         setClickable(true);
         title.setTextSize(Ui.pf(27));
         title.setTextAlign(Paint.Align.CENTER);
