@@ -90,6 +90,8 @@ public class PlayerActivity extends Activity {
     private boolean failed;
     /** Automatic new tries of the same video after a network error (providers often refuse the first request). */
     private int retries;
+    /** A live channel that failed has been tried once in the other format (TS or HLS). */
+    private boolean otherFormat;
     private boolean vod;
     private int ticks;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -230,6 +232,17 @@ public class PlayerActivity extends Activity {
                     status = ((HttpDataSource.InvalidResponseCodeException) e.getCause()).responseCode;
                 }
                 boolean network = e.errorCode >= 2000 && e.errorCode < 3000;
+                // Some channels exist in only one format: a live channel that isn't found (404) is tried in the other one first.
+                if (network && status == 404 && !vod && !otherFormat && player != null && pos < list.size()
+                        && Source.XTREAM.equals(Prefs.get("type", "")) && list.get(pos).url.endsWith(".m3u8")) {
+                    otherFormat = true;
+                    String now = Library.streamUrl(list.get(pos));
+                    String base = list.get(pos).url;
+                    player.setMediaItem(MediaItem.fromUri(now.endsWith(".ts") ? base : base.substring(0, base.length() - 5) + ".ts"));
+                    player.prepare();
+                    player.setPlayWhenReady(true);
+                    return;
+                }
                 // A network error is tried again twice by itself, except a file that isn't there (404).
                 if (network && status != 404 && retries < 2 && player != null) {
                     retries++;
@@ -290,6 +303,7 @@ public class PlayerActivity extends Activity {
     private void play(int i) {
         failed = false;
         retries = 0;
+        otherFormat = false;
         saveNow();
         pos = i;
         Library.zapPos = i;
