@@ -143,7 +143,7 @@ public class DetailActivity extends Activity {
         // The poster, whole, in the 367 x 206 box.
         android.widget.ImageView pic = new android.widget.ImageView(this);
         pic.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-        FrameLayout.LayoutParams ppic = new FrameLayout.LayoutParams(Ui.px(367), Ui.px(206), Gravity.BOTTOM | Gravity.LEFT);
+        FrameLayout.LayoutParams ppic = new FrameLayout.LayoutParams(Ui.px(175), Ui.px(206), Gravity.BOTTOM | Gravity.LEFT);
         ppic.leftMargin = Ui.px(100);
         ppic.bottomMargin = Ui.px(80);
         root.addView(pic, ppic);
@@ -164,8 +164,8 @@ public class DetailActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setClipChildren(false);
-        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(Ui.px(800), Ui.px(205), Gravity.BOTTOM | Gravity.LEFT);
-        cp.leftMargin = Ui.px(507);
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(Ui.px(1050), Ui.px(205), Gravity.BOTTOM | Gravity.LEFT);
+        cp.leftMargin = Ui.px(317);
         cp.bottomMargin = Ui.px(80);
         root.addView(col, cp);
 
@@ -224,8 +224,9 @@ public class DetailActivity extends Activity {
         });
         LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         b1.bottomMargin = Ui.px(34);
-        buttons.addView(play, b1);
-        buttons.addView(again, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // Reprendre (where the person stopped) on top when there is one, Lecture under it.
+        buttons.addView(again, b1);
+        buttons.addView(play, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.px(400), Ui.px(245), Gravity.BOTTOM | Gravity.RIGHT);
         bl.rightMargin = Ui.px(105);
         bl.bottomMargin = Ui.px(60);
@@ -233,7 +234,7 @@ public class DetailActivity extends Activity {
         labels();
         play.post(new Runnable() {
             @Override public void run() {
-                play.requestFocus();
+                (again.getVisibility() == View.VISIBLE ? again : play).requestFocus();
             }
         });
     }
