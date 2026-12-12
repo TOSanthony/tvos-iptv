@@ -54,6 +54,8 @@ final class ZapOverlay extends View {
     private String[] pItems = NONE;
     private boolean[] pChecked = new boolean[0];
     private int pSel;
+    /** When the line with the focus began to show: a long one slides along, as a poster's title does. */
+    private long slideFrom;
 
     ZapOverlay(Context c) {
         super(c);
@@ -129,6 +131,7 @@ final class ZapOverlay extends View {
         pItems = items;
         pChecked = checked;
         pSel = sel;
+        slideFrom = android.os.SystemClock.uptimeMillis();
         invalidate();
     }
 
@@ -375,8 +378,23 @@ final class ZapOverlay extends View {
             // The line with the focus is white in both themes, so its text is dark.
             int rowInk = on ? 0xFF1C1C1E : ink;
             tx.setColor(rowInk);
-            String label = TextUtils.ellipsize(pItems[i], tx, pw - Ui.pf(120), TextUtils.TruncateAt.END).toString();
-            c.drawText(label, x0, rowTop + Ui.pf(48), tx);
+            float room = pw - Ui.pf(120);
+            float whole = tx.measureText(pItems[i]);
+            if (on && whole > room) {
+                // Waits, slides to the end, waits, starts again (as the posters' titles).
+                float travel = whole - room + Ui.pf(8);
+                long dur = (long) (travel / Ui.pf(60) * 1000);
+                long t = (android.os.SystemClock.uptimeMillis() - slideFrom) % (700 + dur + 900);
+                float off = t < 700 ? 0f : t < 700 + dur ? travel * (t - 700) / (float) Math.max(1, dur) : travel;
+                c.save();
+                c.clipRect(x0, rowTop, x0 + room, rowTop + Ui.pf(74));
+                c.drawText(pItems[i], x0 - off, rowTop + Ui.pf(48), tx);
+                c.restore();
+                postInvalidateOnAnimation();
+            } else {
+                String label = TextUtils.ellipsize(pItems[i], tx, room, TextUtils.TruncateAt.END).toString();
+                c.drawText(label, x0, rowTop + Ui.pf(48), tx);
+            }
             if (pChecked[i]) {
                 c.save();
                 c.translate(x1 - Ui.pf(34), rowTop + Ui.pf(38));
