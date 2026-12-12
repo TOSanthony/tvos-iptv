@@ -54,6 +54,13 @@ final class LiveScreen extends Pane {
                 act.startActivity(new Intent(act, PlayerActivity.class));
             }
         });
+        channels.onTop = new Runnable() {
+            @Override public void run() {
+                RecyclerView.ViewHolder vh = chips.findViewHolderForAdapterPosition(sel);
+                if (vh != null) vh.itemView.requestFocus();
+                else chips.scrollToPosition(sel);
+            }
+        };
         grid = new RecyclerView(a);
         grid.setLayoutManager(new GridLayoutManager(a, COLUMNS));
         grid.setClipToPadding(false);

@@ -21,6 +21,8 @@ final class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.VH> {
         }
     }
 
+    /** Up from the first row: the screen puts the focus on the chip of the group being shown. */
+    Runnable onTop;
     private List<Channel> items = new ArrayList<Channel>();
     private final Open open;
 
@@ -42,6 +44,10 @@ final class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.VH> {
             @Override public boolean onKey(android.view.View v, int code, android.view.KeyEvent e) {
                 int p = h.getBindingAdapterPosition();
                 if (p == RecyclerView.NO_POSITION) return false;
+                if (code == android.view.KeyEvent.KEYCODE_DPAD_UP && p < 5 && onTop != null) {
+                    if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) onTop.run();
+                    return true;
+                }
                 if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT) return p % 5 == 0;
                 if (code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) return p % 5 == 4 || p == items.size() - 1;
                 return false;

@@ -387,7 +387,20 @@ public class DetailActivity extends Activity {
         @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
             RowView r = new RowView(parent.getContext());
             r.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(84)));
-            return new VH(r);
+            final VH h = new VH(r);
+            // Up from the first episode goes to the button of the season being read, not to the nearest one.
+            r.setOnKeyListener(new View.OnKeyListener() {
+                @Override public boolean onKey(View v, int code, android.view.KeyEvent e) {
+                    if (code != android.view.KeyEvent.KEYCODE_DPAD_UP || h.getBindingAdapterPosition() != 0) return false;
+                    if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                        RecyclerView.ViewHolder sv = seasonsRv.findViewHolderForAdapterPosition(seasonNums.indexOf(season));
+                        if (sv != null) sv.itemView.requestFocus();
+                        else return false;
+                    }
+                    return true;
+                }
+            });
+            return h;
         }
 
         @Override public void onBindViewHolder(final VH h, int pos) {
