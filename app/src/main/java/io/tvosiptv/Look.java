@@ -21,7 +21,7 @@ final class Look {
         }
     }
 
-    static int bg() { return dark ? 0xFF1C1C1E : 0xFFEAF5F7; }
+    static int bg() { return dark ? 0xFF000000 : 0xFFEAF5F7; }
     static int card() { return dark ? 0xFF3A3A3C : 0xFF48484C; }
     static int text() { return dark ? 0xFFFFFFFF : 0xFF1C1C1E; }
     static int sub() { return dark ? 0xFF98989D : 0xFF6C6C70; }
