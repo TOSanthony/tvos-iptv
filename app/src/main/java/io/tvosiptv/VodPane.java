@@ -117,7 +117,7 @@ final class VodPane extends Pane {
                 return false;
             }
         });
-        LayoutParams bp = new LayoutParams(Ui.px(620), Ui.px(86), Gravity.TOP | Gravity.END);
+        LayoutParams bp = new LayoutParams(Ui.px(76), Ui.px(76), Gravity.TOP | Gravity.END);
         bp.topMargin = Ui.px(14);
         bp.rightMargin = Ui.px(40);
         addView(sortBtn, bp);
@@ -155,7 +155,7 @@ final class VodPane extends Pane {
     }
 
     private void showSort() {
-        sortBtn.setLabel(sort == 1 ? "Derniers ajouts" : "Ordre de la liste");
+        sortBtn.setLabel(sort == 1 ? "Derniers ajouts" : "Ordre de la liste");   // read aloud by TalkBack only
     }
 
     private void showCategory() {
