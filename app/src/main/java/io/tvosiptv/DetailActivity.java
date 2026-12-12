@@ -112,8 +112,7 @@ public class DetailActivity extends Activity {
         pl.topMargin = Ui.px(20);
         col.addView(plotView, pl);
 
-        if (series) buildSeries(col);
-        else buildMovie(col);
+        buildSeries(col);
 
         setContentView(root);
         getWindow().getDecorView().setSoundEffectsEnabled(false);   // no Android navigation sounds
