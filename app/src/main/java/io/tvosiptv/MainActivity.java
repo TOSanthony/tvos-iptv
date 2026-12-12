@@ -21,6 +21,7 @@ public class MainActivity extends Activity {
         Ui.init(this);
         Look.apply(this);
         Library.init(this);
+        ChannelCard.T = Epg.on() ? 78 : 46;
         Updates.init(this);
         root = new FrameLayout(this);
         root.setClipChildren(false);
@@ -55,6 +56,8 @@ public class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         Updates.autoCheck(this);
+        Epg.start(this);
+        Epg.freshen(this);
         if (screen instanceof HomeScreen) ((HomeScreen) screen).refreshHome();
     }
 

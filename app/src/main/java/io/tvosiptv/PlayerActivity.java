@@ -314,6 +314,10 @@ public class PlayerActivity extends Activity {
         curName = c.name;
         curCount = vod && list.size() == 1 ? "" : (i + 1) + " / " + list.size();
         baseSub = c.group == null ? "" : c.group;
+        if (!vod) {
+            String guide = Epg.line(c.epgId);
+            if (!guide.isEmpty()) baseSub = guide;
+        }
         audioInfo = "";
         showInfo();
         overlay.setCenter(null);

@@ -17,7 +17,8 @@ import android.view.ViewOutlineProvider;
 final class ChannelCard extends View {
     static final int W = 309;
     static final int H = 174;
-    static final int T = 46;
+    /** The room under the card: the name, and with the guide on, the programme too (set at start and when the guide is turned on or off). */
+    static int T = 46;
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint logoPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -30,6 +31,10 @@ final class ChannelCard extends View {
     private String letters = "";
     private String url;
     private Bitmap logo;
+    private String prog = "";
+    private float progress;
+    private final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint progText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 
     ChannelCard(Context c) {
         super(c);
@@ -42,6 +47,8 @@ final class ChannelCard extends View {
         initials.setTextAlign(Paint.Align.CENTER);
         initials.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         initials.setColor(0xFFB0B0B5);
+        progText.setTextSize(Ui.pf(22));
+        progText.setTextAlign(Paint.Align.CENTER);
         setElevation(Ui.pf(2));
         setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View v, Outline o) {
@@ -54,6 +61,13 @@ final class ChannelCard extends View {
         name = ch.name == null ? "" : ch.name;
         letters = initialsOf(name);
         shown = TextUtils.ellipsize(name, title, Ui.pf(W) - Ui.pf(8), TextUtils.TruncateAt.END).toString();
+        prog = "";
+        progress = 0f;
+        Epg.Prog now = Epg.on() ? Epg.now(ch.epgId) : null;
+        if (now != null) {
+            prog = TextUtils.ellipsize(now.title, progText, Ui.pf(W) - Ui.pf(8), TextUtils.TruncateAt.END).toString();
+            progress = Math.max(0f, Math.min(1f, (System.currentTimeMillis() - now.start) / (float) Math.max(1L, now.stop - now.start)));
+        }
         url = ch.logo;
         logo = null;
         if (!isFocused()) {
@@ -115,7 +129,23 @@ final class ChannelCard extends View {
         } else {
             c.drawText(letters, w / 2f, h / 2f - (initials.descent() + initials.ascent()) / 2f, initials);
         }
+        if (progress > 0.01f) {
+            float m = Ui.pf(18);
+            float bh = Ui.pf(5);
+            barPaint.setColor(0x33808080);
+            dst.set(m, h - Ui.pf(12) - bh, w - m, h - Ui.pf(12));
+            c.drawRoundRect(dst, bh / 2f, bh / 2f, barPaint);
+            barPaint.setColor(0xFFE0453A);
+            dst.right = m + (w - 2f * m) * progress;
+            c.drawRoundRect(dst, bh / 2f, bh / 2f, barPaint);
+        }
         title.setColor(isFocused() ? Look.text() : Look.sub());
-        c.drawText(shown, w / 2f, h + Ui.pf(T) - Ui.pf(12), title);
+        if (prog.isEmpty()) {
+            c.drawText(shown, w / 2f, h + Ui.pf(46) - Ui.pf(12), title);
+        } else {
+            c.drawText(shown, w / 2f, h + Ui.pf(36), title);
+            progText.setColor(isFocused() ? Look.sub() : Look.sub() & 0xB0FFFFFF);
+            c.drawText(prog, w / 2f, h + Ui.pf(68), progText);
+        }
     }
 }

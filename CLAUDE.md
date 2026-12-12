@@ -85,6 +85,6 @@ Sister project: TOSanthony/free-my-tv (the tvOS-style home screen); its measurem
 1. Done in the first push: sign-in, tabs, live groups and channels, player, light/dark, Settings.
 2. Done (not tried yet): Films and Séries tabs: rows, detail page, resume playback. Still to do there: a hero banner,
    "recently added" row.
-3. EPG (XMLTV): the programme on now and next on each channel, the banner and a guide.
+3. EPG (XMLTV): first part done (not tried yet): Réglages "Guide TV (EPG)" (off by default, Xtream only) downloads the account's `xmltv.php` (the provider's own host), keeps the next 24 h for the list's channels in table `epg` (`Epg`, off the UI thread), shows the programme on now under each `ChannelCard` (`ChannelCard.T` is 78 with the guide on, else 46) and now/next in the live banner. Still to do: a full guide grid.
 4. Search with tvOS's keyboard: done and approved by the person on their TV (`SearchPane`, `KeyView`, `QueryView`, `TipView`: keep it
    as it is, the sizes come from their tvOS screenshot). Still to do: profiles, favourites, recent searches.

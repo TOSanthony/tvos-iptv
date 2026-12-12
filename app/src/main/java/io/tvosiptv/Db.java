@@ -9,7 +9,7 @@ final class Db extends SQLiteOpenHelper {
     private static Db one;
 
     private Db(Context c) {
-        super(c, "library.db", null, 2);
+        super(c, "library.db", null, 3);
     }
 
     static synchronized SQLiteDatabase get(Context c) {
@@ -31,6 +31,13 @@ final class Db extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE episode(series TEXT NOT NULL, season INTEGER NOT NULL, num INTEGER NOT NULL, "
                 + "title TEXT NOT NULL, url TEXT NOT NULL)");
         db.execSQL("CREATE INDEX episode_series ON episode(series)");
+        createGuide(db);
+    }
+
+    /** The TV guide (Epg): the programmes of the next hours, per channel id. */
+    private static void createGuide(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS epg(chan TEXT NOT NULL, start INTEGER NOT NULL, stop INTEGER NOT NULL, title TEXT NOT NULL)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS epg_chan ON epg(chan, start)");
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int from, int to) {
@@ -39,5 +46,6 @@ final class Db extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE item ADD COLUMN added INTEGER NOT NULL DEFAULT 0");
             db.execSQL("CREATE INDEX item_added ON item(added)");
         }
+        if (from < 3) createGuide(db);
     }
 }

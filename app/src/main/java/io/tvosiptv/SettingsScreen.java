@@ -26,7 +26,8 @@ final class SettingsScreen extends Pane implements Updates.Listener {
 
     private final MainActivity act;
     private final LinearLayout menu;
-    private final RowView theme, format, sound, clicks, tmdb, groupsRow, update, appUpdate, change;
+    private final View menuBox;
+    private final RowView theme, format, sound, clicks, tmdb, guide, groupsRow, update, appUpdate, change;
     private final LinearLayout groupsBox;
     private final RecyclerView groupsList;
     private List<String> groupNames = new ArrayList<String>();
@@ -50,6 +51,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         sound = row("Son Dolby / DTS direct", "");
         clicks = row("Sons de navigation", "");
         tmdb = row("Clé TMDB (affiches manquantes)", "");
+        guide = row("Guide TV (EPG)", "");
         groupsRow = row("Groupes affichés", "");
         update = row("Mettre à jour la liste", "");
         appUpdate = row("Mise à jour de l'application", "");
@@ -60,13 +62,20 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         menu.addView(sound, rowParams());
         menu.addView(clicks, rowParams());
         menu.addView(tmdb, rowParams());
+        menu.addView(guide, rowParams());
         menu.addView(groupsRow, rowParams());
         menu.addView(update, rowParams());
         menu.addView(appUpdate, rowParams());
         menu.addView(change, rowParams());
         LayoutParams mp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
         mp.topMargin = Ui.px(10);
-        addView(menu, mp);
+        // 11 lines don't fit the screen: the list scrolls (the focus brings the line into view).
+        android.widget.ScrollView scroll = new android.widget.ScrollView(a);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(menu, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        menuBox = scroll;
+        addView(scroll, mp);
 
         groupsBox = new LinearLayout(a);
         groupsBox.setOrientation(LinearLayout.VERTICAL);
@@ -117,6 +126,11 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         tmdb.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 askTmdbKey();
+            }
+        });
+        guide.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                toggleGuide();
             }
         });
         groupsRow.setOnClickListener(new View.OnClickListener() {
@@ -195,6 +209,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         sound.set("Son Dolby / DTS direct", "1".equals(Prefs.get("pass", "0")) ? "Oui" : "Non (volume de la box)");
         clicks.set("Sons de navigation", Click.on() ? "Oui" : "Non");
         tmdb.set("Clé TMDB (affiches manquantes)", Tmdb.key().isEmpty() ? "Non réglée" : "Réglée");
+        guide.set("Guide TV (EPG)", Epg.summary());
         int hidden = Prefs.hidden(0).size() + Prefs.hidden(1).size() + Prefs.hidden(2).size();
         groupsRow.set("Groupes affichés", hidden == 0 ? "Tous" : hidden + " masqué" + (hidden > 1 ? "s" : ""));
         if (!updating) {
@@ -242,6 +257,36 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         b.show();
     }
 
+    /** Off to on: the guide is downloaded now; on to off: it is forgotten. The cards get (or lose) their programme line. */
+    private void toggleGuide() {
+        if (Epg.busy()) return;
+        if (Epg.on()) {
+            Epg.setOn(false);
+            ChannelCard.T = 46;
+            act.showHome(5);
+            return;
+        }
+        if (!Source.XTREAM.equals(Prefs.get("type", ""))) {
+            android.widget.Toast.makeText(act, "Le guide demande un compte Xtream", android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        Epg.setOn(true);
+        refreshValues();
+        guide.set("Guide TV (EPG)", "Téléchargement…");
+        Epg.refresh(act, Source.fromPrefs(), new Library.Done() {
+            @Override public void done(String error) {
+                if (error != null) {
+                    Epg.setOn(false);
+                    android.widget.Toast.makeText(act, error, android.widget.Toast.LENGTH_LONG).show();
+                    refreshValues();
+                    return;
+                }
+                ChannelCard.T = 78;
+                act.showHome(5);
+            }
+        });
+    }
+
     private void runUpdate() {
         if (updating) return;
         updating = true;
@@ -268,7 +313,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         groupKind = -1;
         groupsBox.setVisibility(View.VISIBLE);
         hold();
-        menu.setVisibility(View.GONE);
+        menuBox.setVisibility(View.GONE);
         showGroupList();
     }
 
@@ -294,7 +339,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
                 showGroupList();
                 return true;
             }
-            menu.setVisibility(View.VISIBLE);
+            menuBox.setVisibility(View.VISIBLE);
             groupsBox.setFocusable(false);
             groupsRow.requestFocus();
             groupsBox.setVisibility(View.GONE);
