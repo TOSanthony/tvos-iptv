@@ -30,9 +30,10 @@ public class DetailActivity extends Activity {
     private Source src;
     private boolean series;
     private TextView plotView;
+    private ScrollText moviePlot;
     private TextView metaView;
-    private PillView play;
-    private PillView again;
+    private PanelButton play;
+    private PanelButton again;
     private RecyclerView seasonsRv;
     private RecyclerView epsRv;
     private final List<Episode> all = new ArrayList<Episode>();
@@ -62,7 +63,7 @@ public class DetailActivity extends Activity {
             setContentView(root);
             getWindow().getDecorView().setSoundEffectsEnabled(false);   // no Android navigation sounds
             metaView.setText(ch.info);
-            plotView.setText(ch.plot);
+            setPlot(ch.plot);
             load();
             return;
         }
@@ -118,7 +119,7 @@ public class DetailActivity extends Activity {
         getWindow().getDecorView().setSoundEffectsEnabled(false);   // no Android navigation sounds
         // The list already gave a summary and a line of info: shown at once, the server completes them.
         metaView.setText(ch.info);
-        plotView.setText(ch.plot);
+        setPlot(ch.plot);
         load();
     }
 
@@ -144,7 +145,7 @@ public class DetailActivity extends Activity {
         android.widget.ImageView pic = new android.widget.ImageView(this);
         pic.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         FrameLayout.LayoutParams ppic = new FrameLayout.LayoutParams(Ui.px(175), Ui.px(206), Gravity.BOTTOM | Gravity.LEFT);
-        ppic.leftMargin = Ui.px(100);
+        ppic.leftMargin = Ui.px(111);   // centred between the panel's edge (80) and the text (317)
         ppic.bottomMargin = Ui.px(80);
         root.addView(pic, ppic);
         if (ch.logo != null && ch.logo.startsWith("http")) {
@@ -178,15 +179,10 @@ public class DetailActivity extends Activity {
         title.setEllipsize(TextUtils.TruncateAt.END);
         col.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        plotView = new TextView(this);
-        plotView.setTextColor(0xFFB8B8BC);
-        plotView.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(25));
-        plotView.setMaxLines(3);
-        plotView.setEllipsize(TextUtils.TruncateAt.END);
-        plotView.setLineSpacing(Ui.pf(5), 1f);
-        LinearLayout.LayoutParams pv = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        moviePlot = new ScrollText(this, 25, 0xFFB8B8BC, 5);
+        LinearLayout.LayoutParams pv = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(100));
         pv.topMargin = Ui.px(6);
-        col.addView(plotView, pv);
+        col.addView(moviePlot, pv);
 
         metaView = new TextView(this);
         metaView.setTextColor(0xFFFFFFFF);
@@ -203,14 +199,8 @@ public class DetailActivity extends Activity {
         buttons.setOrientation(LinearLayout.VERTICAL);
         buttons.setGravity(Gravity.CENTER);
         buttons.setClipChildren(false);
-        play = new PillView(this, "Lecture", 32);
-        play.setMinWidth(Ui.px(360));
-        again = new PillView(this, "Reprendre", 32);
-        again.setMinWidth(Ui.px(360));
-        play.idleFill = 0x88606064;
-        play.idleInk = 0xFFFFFFFF;
-        again.idleFill = 0x88606064;
-        again.idleInk = 0xFFFFFFFF;
+        play = new PanelButton(this, "Lecture");
+        again = new PanelButton(this, "Reprendre");
         play.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Resume.set(ch.url, 0L);
@@ -235,40 +225,6 @@ public class DetailActivity extends Activity {
         play.post(new Runnable() {
             @Override public void run() {
                 (again.getVisibility() == View.VISIBLE ? again : play).requestFocus();
-            }
-        });
-    }
-
-    private void buildMovie(LinearLayout col) {
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        buttons.setClipChildren(false);
-        play = new PillView(this, "Lecture", 32);
-        play.setMinWidth(Ui.px(300));
-        play.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                playMovie();
-            }
-        });
-        again = new PillView(this, "Depuis le début", 32);
-        again.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                Resume.set(ch.url, 0L);
-                playMovie();
-            }
-        });
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(64));
-        bp.rightMargin = Ui.px(24);
-        buttons.addView(play, bp);
-        buttons.addView(again, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(64)));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = Ui.px(40);
-        lp.leftMargin = Ui.px(6);
-        col.addView(buttons, lp);
-        labels();
-        play.post(new Runnable() {
-            @Override public void run() {
-                play.requestFocus();
             }
         });
     }
@@ -368,24 +324,33 @@ public class DetailActivity extends Activity {
     }
 
     /** A page with no summary from the provider takes TMDB's, when the person gave a key. */
+    private void setPlot(CharSequence t) {
+        if (moviePlot != null) moviePlot.setText(t.toString());
+        else plotView.setText(t);
+    }
+
+    private CharSequence plotText() {
+        return moviePlot != null ? moviePlot.getText() : plotView.getText();
+    }
+
     private void tmdbPlot() {
         if (!Tmdb.on()) return;
         Tmdb.find(ch, new Tmdb.Cb() {
             @Override public void got(String poster, String overview) {
-                if (!isDestroyed() && !overview.isEmpty() && plotView.getText().length() == 0) plotView.setText(overview);
+                if (!isDestroyed() && !overview.isEmpty() && plotText().length() == 0) setPlot(overview);
             }
         });
     }
 
     private void loaded(Detail d, String err) {
         if (d == null) {
-            plotView.setText("Impossible de lire les épisodes (" + err + ").");
+            setPlot("Impossible de lire les épisodes (" + err + ").");
             return;
         }
         // What the server says now, else what the list already gave.
         String plot = d.plot.isEmpty() ? ch.plot : d.plot;
         metaView.setText(d.meta.isEmpty() ? ch.info : d.meta);
-        plotView.setText(plot);
+        setPlot(plot);
         if (backdropView != null && !d.backdrop.isEmpty()) {
             Images.wide(d.backdrop, new Images.Got() {
                 @Override public void got(String u, android.graphics.Bitmap b) {
@@ -398,7 +363,7 @@ public class DetailActivity extends Activity {
         all.clear();
         all.addAll(d.episodes);
         if (all.isEmpty()) {
-            if (d.plot.isEmpty()) plotView.setText("Aucun épisode trouvé.");
+            if (d.plot.isEmpty()) setPlot("Aucun épisode trouvé.");
             return;
         }
         seasonNums.clear();
