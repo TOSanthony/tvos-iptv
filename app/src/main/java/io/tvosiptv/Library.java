@@ -182,12 +182,17 @@ final class Library {
 
     /** The films (1) or series (2) of one group. Off the UI thread; the last few groups are kept in memory. */
     static List<Channel> items(int kind, String group) {
-        String key = kind + "\u0001" + group;
+        return items(kind, group, 0);
+    }
+
+    /** sort 0: the playlist's order; 1: the most recently added first (the provider's date; the rest keeps its order). */
+    static List<Channel> items(int kind, String group, int sort) {
+        String key = kind + "\u0001" + group + "\u0001" + sort;
         List<Channel> l = GROUPS.get(key);
         if (l != null) return l;
         l = new ArrayList<Channel>();
         try {
-            Cursor c = Db.get(app).rawQuery("SELECT " + COLS + " FROM item WHERE kind=? AND grp=? ORDER BY pos",
+            Cursor c = Db.get(app).rawQuery("SELECT " + COLS + " FROM item WHERE kind=? AND grp=? ORDER BY " + (sort == 1 ? "added DESC,pos" : "pos"),
                     new String[]{String.valueOf(kind), group});
             try {
                 while (c.moveToNext()) l.add(row(c, kind));
@@ -202,8 +207,30 @@ final class Library {
     }
 
     /** The same, when it is already in memory (so the UI thread can show it at once), else null. */
-    static List<Channel> cachedItems(int kind, String group) {
-        return GROUPS.get(kind + "\u0001" + group);
+    static List<Channel> cachedItems(int kind, String group, int sort) {
+        return GROUPS.get(kind + "\u0001" + group + "\u0001" + sort);
+    }
+
+    /**
+     * Every film (1) or series (2) of the groups not in hidden, as one list ("Tout"). Off the UI thread. Not kept in memory
+     * (it can be tens of thousands), and without the summaries (a title's page reads its own).
+     */
+    static List<Channel> all(int kind, Set<String> hidden, int sort) {
+        List<Channel> out = new ArrayList<Channel>();
+        try {
+            Cursor c = Db.get(app).rawQuery("SELECT grp,name,logo,url,epg,'','' FROM item WHERE kind=? ORDER BY "
+                    + (sort == 1 ? "added DESC,pos" : "pos"), new String[]{String.valueOf(kind)});
+            try {
+                while (c.moveToNext()) {
+                    if (!hidden.contains(c.getString(0))) out.add(row(c, kind));
+                }
+            } finally {
+                c.close();
+            }
+        } catch (Exception e) {
+            // Nothing to show.
+        }
+        return out;
     }
 
     /** Films or series whose name has every word (lower case), in the playlist's order, never from a group in hidden. */

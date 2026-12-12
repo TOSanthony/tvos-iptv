@@ -44,7 +44,7 @@ Sister project: TOSanthony/free-my-tv (the tvOS-style home screen); its measurem
   `HomeScreen.refreshHome`), `LiveScreen` (group chips + 5-column grid of `ChannelCard`), `VodPane` (Films and
   Séries, as tvOS's library: `CategoryView` list on the left, 5-column grid of `PosterCard` on the right; OK on a tab, or Down, goes
   into the list, the category under the focus is shown at once, OK goes to the grid, OK on a poster opens `DetailActivity`; Back goes grid → list → tabs;
-  `Pane.enter()` / `Pane.topEdge()` do the tab ↔ pane focus), `SearchPane` (Rechercher, tvOS-style: `QueryView` text, a row of `KeyView` keys (123 switches to digits, also Play/Pause), then films and series (never TV, never the groups switched off)
+  `Pane.enter()` / `Pane.topEdge()` do the tab ↔ pane focus); the list starts with "Tout" (every title of the shown groups, `Library.all`, not kept in memory) and a round `SortButton` above the grid flips between the playlist's order and the newest added first (`Library.items(kind, group, sort)`, kept per tab in `Prefs` "vodsort"+kind), `SearchPane` (Rechercher, tvOS-style: `QueryView` text, a row of `KeyView` keys (123 switches to digits, also Play/Pause), then films and series (never TV, never the groups switched off)
   whose name has every word typed, searched off the UI thread), `SettingsScreen` (theme, stream format, groups shown per tab: TV, Films, Séries (`Prefs.hidden(kind)`), update, change playlist).
 - `PlayerActivity` plays a live channel (Up/Down zap in the list it was opened from, OK shows the banner), a movie or
   an episode (Left/Right jump 10 s, held 30 s, OK pauses, starts where the person stopped, goes on to the next episode).

@@ -42,6 +42,13 @@ final class VodPane extends Pane {
     private List<String> names = new ArrayList<String>();
     private Set<String> hiddenSeen = new HashSet<String>();
     private int sel = 0;
+    /** The first line of the list: everything, in one grid. */
+    private static final String ALL = "Tout";
+    /** 0: the playlist's order; 1: the most recently added first. Kept per tab. */
+    private int sort;
+    private final SortButton sortBtn;
+    private List<Channel> allList;
+    private String allKey = "";
 
     VodPane(MainActivity a, int kind) {
         super(a);
@@ -49,6 +56,7 @@ final class VodPane extends Pane {
         // Each child is cut to its own bounds: a row scrolled up must not show over the tabs.
         setClipChildren(true);
         this.kind = kind;
+        sort = "1".equals(Prefs.get("vodsort" + kind, "0")) ? 1 : 0;
 
         list = new RecyclerView(a);
         list.setLayoutManager(new LinearLayoutManager(a));
@@ -82,7 +90,38 @@ final class VodPane extends Pane {
         grid.setAdapter(posters);
         LayoutParams gp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         gp.leftMargin = Ui.px(LIST_W + 80);
+        gp.topMargin = Ui.px(100);
         addView(grid, gp);
+
+        // The round button at the top right of the grid: each press flips between "last added first" and the playlist's order.
+        sortBtn = new SortButton(a);
+        sortBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                sort = 1 - sort;
+                Prefs.put("vodsort" + kind, String.valueOf(sort));
+                showSort();
+                updateGrid();
+            }
+        });
+        sortBtn.setOnKeyListener(new View.OnKeyListener() {
+            @Override public boolean onKey(View v, int code, KeyEvent e) {
+                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_RIGHT) return true;
+                if (code == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    if (e.getAction() == KeyEvent.ACTION_DOWN) focusList();
+                    return true;
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    if (e.getAction() == KeyEvent.ACTION_DOWN) focusGrid();
+                    return true;
+                }
+                return false;
+            }
+        });
+        LayoutParams bp = new LayoutParams(Ui.px(620), Ui.px(86), Gravity.TOP | Gravity.END);
+        bp.topMargin = Ui.px(14);
+        bp.rightMargin = Ui.px(40);
+        addView(sortBtn, bp);
+        showSort();
 
         empty = new TextView(a);
         empty.setText(kind == 1 ? "Aucun film dans cette liste.\nOuvrez Réglages, puis « Mettre à jour la liste »."
@@ -107,11 +146,16 @@ final class VodPane extends Pane {
         seenVersion = Library.version;
         hiddenSeen = hid;
         names = new ArrayList<String>();
+        names.add(ALL);
         for (String n : Library.groupNames(kind)) if (!hid.contains(n)) names.add(n);
         sel = keep != null && names.contains(keep) ? names.indexOf(keep) : 0;
         list.getAdapter().notifyDataSetChanged();
         showCategory();
-        empty.setVisibility(names.isEmpty() ? View.VISIBLE : View.GONE);
+        empty.setVisibility(Library.groupNames(kind).isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private void showSort() {
+        sortBtn.setLabel(sort == 1 ? "Derniers ajouts" : "Ordre de la liste");
     }
 
     private void showCategory() {
@@ -128,7 +172,11 @@ final class VodPane extends Pane {
             return;
         }
         final String group = names.get(sel);
-        List<Channel> now = Library.cachedItems(kind, group);
+        final boolean all = sel == 0;
+        final String key = Library.version + "|" + sort + "|" + Prefs.hidden(kind);
+        final int order = sort;
+        final Set<String> hid = Prefs.hidden(kind);
+        List<Channel> now = all ? (key.equals(allKey) ? allList : null) : Library.cachedItems(kind, group, order);
         if (now != null) {
             loadingGrid = false;
             posters.setItems(now);
@@ -138,9 +186,13 @@ final class VodPane extends Pane {
         loadingGrid = true;
         Library.background(new Runnable() {
             @Override public void run() {
-                final List<Channel> l = Library.items(kind, group);
+                final List<Channel> l = all ? Library.all(kind, hid, order) : Library.items(kind, group, order);
                 Library.ui(new Runnable() {
                     @Override public void run() {
+                        if (all) {
+                            allList = l;
+                            allKey = key;
+                        }
                         if (mine != gridGen) return;
                         loadingGrid = false;
                         posters.setItems(l);
@@ -228,7 +280,7 @@ final class VodPane extends Pane {
     /** Back from the grid goes to the list; from the list it goes to the tabs (the home screen does that). */
     @Override boolean onBack() {
         View f = findFocus();
-        if (f != null && f.getParent() == grid) {
+        if (f != null && (f.getParent() == grid || f == sortBtn)) {
             focusList();
             return true;
         }
@@ -322,8 +374,11 @@ final class VodPane extends Pane {
             // Set once per card, not at every bind: scrolling makes no objects.
             c.setOnKeyListener(new View.OnKeyListener() {
                 @Override public boolean onKey(View v, int code, KeyEvent e) {
-                    // Up on the first row stays on the grid: the way to the tabs is through the list (or Back).
-                    if (code == KeyEvent.KEYCODE_DPAD_UP && h.getBindingAdapterPosition() < COLUMNS) return true;
+                    // Up on the first row goes to the sort button: the way to the tabs is through the list (or Back).
+                    if (code == KeyEvent.KEYCODE_DPAD_UP && h.getBindingAdapterPosition() < COLUMNS) {
+                        if (e.getAction() == KeyEvent.ACTION_DOWN) sortBtn.requestFocus();
+                        return true;
+                    }
                     // Down on the last row stays on the grid (Android would pick a category of the list); under a
                     // column that a shorter last row doesn't have, it goes to that row's last poster.
                     if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
