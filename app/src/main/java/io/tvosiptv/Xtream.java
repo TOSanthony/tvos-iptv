@@ -54,6 +54,53 @@ final class Xtream {
         return o.optString(key, "").trim();
     }
 
+    /**
+     * The programmes of one live channel that the server can replay (its own list, with has_archive), newest first, begun
+     * already. Empty when the server doesn't give it. Off the UI thread.
+     */
+    static List<Epg.Prog> archive(Source s, Channel c, int days) {
+        List<Epg.Prog> out = new ArrayList<Epg.Prog>();
+        try {
+            int dot = c.url.lastIndexOf('.');
+            int slash = c.url.lastIndexOf('/');
+            if (slash < 0 || dot < slash) return out;
+            String id = c.url.substring(slash + 1, dot);
+            JSONObject o = new JSONObject(Http.string(api(base(s.server), s.user, s.pass, "get_simple_data_table&stream_id=" + enc(id))));
+            JSONArray a = o.optJSONArray("epg_listings");
+            if (a == null) return out;
+            long now = System.currentTimeMillis();
+            long from = now - days * 86400000L;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject e = a.getJSONObject(i);
+                if (!"1".equals(str(e, "has_archive"))) continue;
+                long start = secs(e, "start_timestamp") * 1000L;
+                long stop = secs(e, "stop_timestamp") * 1000L;
+                if (start <= 0 || stop <= start || start >= now || stop < from) continue;
+                String title = str(e, "title");
+                try {
+                    String d = new String(android.util.Base64.decode(title, android.util.Base64.DEFAULT), "UTF-8").trim();
+                    if (!d.isEmpty()) title = d;
+                } catch (Exception x) {
+                    // Not encoded: as it is.
+                }
+                if (title.isEmpty()) continue;
+                Epg.Prog g = new Epg.Prog();
+                g.start = start;
+                g.stop = stop;
+                g.title = title;
+                out.add(g);
+            }
+            java.util.Collections.sort(out, new java.util.Comparator<Epg.Prog>() {
+                @Override public int compare(Epg.Prog x, Epg.Prog y) {
+                    return x.start == y.start ? 0 : x.start < y.start ? 1 : -1;
+                }
+            });
+        } catch (Exception e) {
+            // The guide's own list is used instead.
+        }
+        return out;
+    }
+
     /** The time zone the server reads replay start times in (its own, from the account answer); null when unknown. */
     static String serverZone(Source s) {
         try {

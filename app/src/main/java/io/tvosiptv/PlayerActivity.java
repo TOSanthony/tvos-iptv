@@ -569,16 +569,18 @@ public class PlayerActivity extends Activity {
         overlay.setCenter("Chargement du guide…");
         Library.background(new Runnable() {
             @Override public void run() {
-                final List<Epg.Prog> found = Epg.on() ? Epg.past(PlayerActivity.this, c.epgId, c.archiveDays())
-                        : new ArrayList<Epg.Prog>();
+                // The server's own list of what it can replay first; the TV guide's past programmes when it gives none.
+                List<Epg.Prog> got = Xtream.archive(Source.fromPrefs(), c, c.archiveDays());
+                if (got.isEmpty() && Epg.on()) got = Epg.past(PlayerActivity.this, c.epgId, c.archiveDays());
+                final List<Epg.Prog> found = got;
                 Library.ui(new Runnable() {
                     @Override public void run() {
                         if (player == null || pos != at || mode != 1) return;
                         overlay.setCenter(null);
                         if (found.isEmpty()) {
                             android.widget.Toast.makeText(PlayerActivity.this, Epg.on()
-                                    ? "Aucun programme passé : mettez à jour le guide dans Réglages"
-                                    : "Activez le guide TV (EPG) dans Réglages", android.widget.Toast.LENGTH_LONG).show();
+                                    ? "Aucun programme à rejouer pour cette chaîne"
+                                    : "Aucun programme à rejouer (activer le guide TV dans Réglages peut aider)", android.widget.Toast.LENGTH_LONG).show();
                             return;
                         }
                         progs = found;

@@ -274,7 +274,7 @@ final class Epg {
         if (id == null || id.isEmpty()) return out;
         long now = System.currentTimeMillis();
         long from = now - Math.min(days, MAX_REPLAY_DAYS) * DAY_MS;
-        Cursor c = Db.get(ctx).rawQuery("SELECT start,stop,title FROM epg WHERE chan=? AND stop>? AND start<? ORDER BY start DESC LIMIT 80",
+        Cursor c = Db.get(ctx).rawQuery("SELECT start,stop,title FROM epg WHERE chan=? AND stop>? AND start<? ORDER BY start DESC LIMIT 300",
                 new String[] {id.toLowerCase(), String.valueOf(from), String.valueOf(now)});
         try {
             while (c.moveToNext()) {
