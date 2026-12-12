@@ -36,7 +36,18 @@ final class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.VH> {
     @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
         ChannelCard c = new ChannelCard(parent.getContext());
         c.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(ChannelCard.H + ChannelCard.T)));
-        return new VH(c);
+        final VH h = new VH(c);
+        // Left and Right at the ends of a row stay on the grid (Android would pick a group chip above).
+        c.setOnKeyListener(new android.view.View.OnKeyListener() {
+            @Override public boolean onKey(android.view.View v, int code, android.view.KeyEvent e) {
+                int p = h.getBindingAdapterPosition();
+                if (p == RecyclerView.NO_POSITION) return false;
+                if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT) return p % 5 == 0;
+                if (code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) return p % 5 == 4 || p == items.size() - 1;
+                return false;
+            }
+        });
+        return h;
     }
 
     @Override public void onBindViewHolder(final VH h, int pos) {

@@ -31,7 +31,7 @@ final class SplashView extends View {
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
         super.onSizeChanged(w, h, ow, oh);
-        float bw = Ui.pf(351);
+        float bw = Ui.pf(240);
         float bh = Ui.pf(8);
         float cx = w / 2f;
         float y = h * 0.898f;   // near the bottom, as on tvOS's start screen
