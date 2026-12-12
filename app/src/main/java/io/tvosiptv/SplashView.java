@@ -34,7 +34,7 @@ final class SplashView extends View {
         float bw = Ui.pf(351);
         float bh = Ui.pf(8);
         float cx = w / 2f;
-        float y = h * 0.669f;   // as on tvOS's start screen
+        float y = h * 0.898f;   // near the bottom, as on tvOS's start screen
         track.set(cx - bw / 2f, y - bh / 2f, cx + bw / 2f, y + bh / 2f);
         clip.reset();
         clip.addRoundRect(track, bh / 2f, bh / 2f, Path.Direction.CW);
@@ -47,9 +47,7 @@ final class SplashView extends View {
         if (logo != null) {
             float lw = Ui.pf(326);
             float lh = lw * logo.getHeight() / logo.getWidth();
-            box.set((w - lw) / 2f, h * 0.368f - lh / 2f, (w + lw) / 2f, h * 0.368f + lh / 2f);
-            // tvOS's logo sits a little above the middle.
-            box.offset(0, h * 0.132f);
+            box.set((w - lw) / 2f, h * 0.493f - lh / 2f, (w + lw) / 2f, h * 0.493f + lh / 2f);
             c.drawBitmap(logo, null, box, pic);
         }
         bar.setColor(0xFF262626);
