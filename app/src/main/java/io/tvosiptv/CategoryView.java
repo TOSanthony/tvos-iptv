@@ -18,6 +18,8 @@ final class CategoryView extends View {
     private String name = "";
     private String shown = "";
     private boolean on;
+    private static final java.util.regex.Pattern PREFIX = java.util.regex.Pattern.compile(
+            "^\\s*(?:FR|S[ée]ries?)\\s*[·•∙●|:\\-–.]\\s*", java.util.regex.Pattern.CASE_INSENSITIVE);
 
     CategoryView(Context c) {
         super(c);
@@ -44,11 +46,13 @@ final class CategoryView extends View {
 
     /** The name is cut to the width here, not while drawing. */
     private void fit() {
-        shown = name;
+        // The provider's prefix ("FR · Action", "Séries · Drame") is left out of the line; the real name stays for the filter.
+        shown = PREFIX.matcher(name).replaceFirst("");
+        if (shown.isEmpty()) shown = name;
         int w = getWidth();
         if (w <= 0) return;
         float room = w - 2 * Ui.pf(28);
-        if (room > 0) shown = TextUtils.ellipsize(name, tx, room, TextUtils.TruncateAt.END).toString();
+        if (room > 0) shown = TextUtils.ellipsize(shown, tx, room, TextUtils.TruncateAt.END).toString();
     }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
