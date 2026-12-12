@@ -44,6 +44,8 @@ final class HomePane extends Pane {
     HomePane(MainActivity a) {
         super(a);
         act = a;
+        // Each child is cut to its own bounds: the rows scrolled up must not show over the tabs.
+        setClipChildren(true);
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setClipChildren(false);
