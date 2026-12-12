@@ -119,11 +119,7 @@ final class VodPane extends Pane {
         });
         sortBtn.setOnKeyListener(new View.OnKeyListener() {
             @Override public boolean onKey(View v, int code, KeyEvent e) {
-                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_RIGHT) return true;
-                if (code == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    if (e.getAction() == KeyEvent.ACTION_DOWN) focusList();
-                    return true;
-                }
+                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_LEFT) return true;
                 if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
                     if (e.getAction() == KeyEvent.ACTION_DOWN) focusGrid();
                     return true;
@@ -341,10 +337,8 @@ final class VodPane extends Pane {
                     int at = h.getBindingAdapterPosition();
                     if ((code == KeyEvent.KEYCODE_DPAD_UP && at == 0)
                             || (code == KeyEvent.KEYCODE_DPAD_DOWN && at == names.size() - 1)) return true;
-                    // Right goes to the grid, on its first poster, without changing the category.
-                    if (code != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
-                    if (e.getAction() == KeyEvent.ACTION_DOWN) focusGrid();
-                    return true;
+                    // Right does nothing: OK on a category goes to the grid.
+                    return code == KeyEvent.KEYCODE_DPAD_RIGHT;
                 }
             });
             h.view.setOnClickListener(new View.OnClickListener() {
@@ -403,12 +397,8 @@ final class VodPane extends Pane {
                             return true;
                         }
                     }
-                    // Left on the first column goes back to the list, on the category being shown.
-                    if (code == KeyEvent.KEYCODE_DPAD_LEFT && h.getBindingAdapterPosition() % COLUMNS == 0) {
-                        if (e.getAction() == KeyEvent.ACTION_DOWN) focusList();
-                        return true;
-                    }
-                    return false;
+                    // Left on the first column stays on the grid: only Back leaves it (to the list).
+                    return code == KeyEvent.KEYCODE_DPAD_LEFT && h.getBindingAdapterPosition() % COLUMNS == 0;
                 }
             });
             c.setOnClickListener(new View.OnClickListener() {

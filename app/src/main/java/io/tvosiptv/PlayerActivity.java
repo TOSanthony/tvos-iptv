@@ -142,6 +142,7 @@ public class PlayerActivity extends Activity {
             }
         });
         setContentView(root);
+        getWindow().getDecorView().setSoundEffectsEnabled(false);   // no Android navigation sounds
     }
 
     @Override protected void onStart() {

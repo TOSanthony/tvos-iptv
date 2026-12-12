@@ -52,6 +52,7 @@ final class PosterCard extends View {
         this.h = h;
         this.titled = titled;
         setFocusable(titled);
+        setSoundEffectsEnabled(false);   // only the launcher-style click (Click), never Android\'s
         setClickable(titled);
         title.setTextSize(Ui.pf(26));
         title.setTextAlign(Paint.Align.LEFT);

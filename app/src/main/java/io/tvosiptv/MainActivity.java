@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setClipChildren(false);
         setContentView(root);
+        getWindow().getDecorView().setSoundEffectsEnabled(false);   // no Android navigation sounds
         if (!Prefs.hasSource()) {
             showLogin();
         } else if (Library.ready) {

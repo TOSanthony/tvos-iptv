@@ -104,6 +104,7 @@ public class DetailActivity extends Activity {
         else buildMovie(col);
 
         setContentView(root);
+        getWindow().getDecorView().setSoundEffectsEnabled(false);   // no Android navigation sounds
         // The list already gave a summary and a line of info: shown at once, the server completes them.
         metaView.setText(ch.info);
         plotView.setText(ch.plot);
