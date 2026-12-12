@@ -53,7 +53,9 @@ final class LoginScreen extends FrameLayout implements MainActivity.Back {
         int pad = Ui.px(6);
         modes.setPadding(pad, pad, pad, pad);
         xtream = new PillView(a, "Xtream Codes", 29);
+        xtream.zoom = false;
         m3u = new PillView(a, "Lien M3U", 29);
+        m3u.zoom = false;
         modes.addView(xtream, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(64)));
         modes.addView(m3u, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(64)));
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
