@@ -73,6 +73,16 @@ final class ZapOverlay extends View {
         tick.lineTo(28, -14);
     }
 
+    private android.graphics.Bitmap logo;
+    private final RectF logoBox = new RectF();
+    private final Paint logoPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+
+    /** The live channel's logo, drawn left of its name on the card (null: none). */
+    void setLogo(android.graphics.Bitmap b) {
+        logo = b;
+        invalidate();
+    }
+
     void set(String name, String sub, String count) {
         this.name = name;
         this.sub = sub;
@@ -203,10 +213,21 @@ final class ZapOverlay extends View {
         tx.setTextAlign(Paint.Align.LEFT);
         tx.setColor(0xFFFFFFFF);
         tx.setTextSize(Ui.pf(50));
-        c.drawText(name, r.left + Ui.pf(44), r.top + Ui.pf(84), tx);
+        float textLeft = r.left + Ui.pf(44);
+        if (logo != null) {
+            // Fitted in a box on the title's line (never stretched); the title and the line under it move right.
+            float bw = logo.getWidth(), bh = logo.getHeight();
+            float s = Math.min(Ui.pf(150) / bw, Ui.pf(84) / bh);
+            float dw = bw * s, dh = bh * s;
+            float cy = r.top + Ui.pf(64);
+            logoBox.set(textLeft, cy - dh / 2f, textLeft + dw, cy + dh / 2f);
+            c.drawBitmap(logo, null, logoBox, logoPaint);
+            textLeft += dw + Ui.pf(28);
+        }
+        c.drawText(name, textLeft, r.top + Ui.pf(84), tx);
         tx.setColor(0xFF98989D);
         tx.setTextSize(Ui.pf(30));
-        c.drawText(sub, r.left + Ui.pf(44), r.top + Ui.pf(132), tx);
+        c.drawText(sub, textLeft, r.top + Ui.pf(132), tx);
         tx.setTextAlign(Paint.Align.RIGHT);
         c.drawText(count, r.right - Ui.pf(44), r.top + Ui.pf(84), tx);
     }

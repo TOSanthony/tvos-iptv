@@ -1,5 +1,6 @@
 package io.tvosiptv;
 
+import android.graphics.Bitmap;
 import android.app.Activity;
 import android.content.Context;
 import android.media.AudioManager;
@@ -296,6 +297,22 @@ public class PlayerActivity extends Activity {
         vod = c.kind != 0;
         if (!vod) History.live(c);
         overlay.setVod(vod);
+        overlay.setLogo(null);
+        if (!vod && c.logo != null && c.logo.startsWith("http")) {
+            final String logoUrl = c.logo;
+            final int mine = i;
+            Bitmap have = Images.peek(logoUrl);
+            if (have != null) {
+                overlay.setLogo(have);
+            } else {
+                Images.load(logoUrl, Ui.px(150), Ui.px(84), new Images.Got() {
+                    @Override public void got(String u, Bitmap b) {
+                        // Still the same channel: the person may have zapped on.
+                        if (pos == mine && u.equals(logoUrl)) overlay.setLogo(b);
+                    }
+                });
+            }
+        }
         overlay.setCaption("");
         closeControls(false);
         curName = c.name;
