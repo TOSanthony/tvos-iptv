@@ -35,6 +35,16 @@ final class Channel {
         this.kind = kind;
     }
 
+    /** Days of replay the provider keeps for this live channel (Xtream's tv_archive), 0 when there is none. */
+    int archiveDays() {
+        if (kind != 0 || !info.startsWith("arch:")) return 0;
+        try {
+            return Integer.parseInt(info.substring(5));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     /** The name in lower case, made once (the search looks at every film and series on each key). */
     String lower() {
         String l = lower;

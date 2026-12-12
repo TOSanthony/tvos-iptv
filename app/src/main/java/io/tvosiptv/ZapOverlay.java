@@ -40,6 +40,8 @@ final class ZapOverlay extends View {
     private boolean vod;
     private boolean controls;
     private int focusBtn = -1;
+    /** Which round buttons show, left to right: PlayerActivity.AUDIO, SUBS, REPLAY, LIVE. */
+    private int[] kinds = {0, 1};
     private long posMs;
     private long durMs;
     private String[] caption = NONE;
@@ -112,6 +114,11 @@ final class ZapOverlay extends View {
     void setControls(boolean on, int focused) {
         controls = on;
         focusBtn = focused;
+        invalidate();
+    }
+
+    void setButtons(int[] k) {
+        kinds = k;
         invalidate();
     }
 
@@ -253,12 +260,12 @@ final class ZapOverlay extends View {
             c.drawText(count, right, y(815), tx);
         }
 
-        for (int i = 0; i < PlayerActivity.BUTTONS; i++) {
-            float cx = right - Ui.pf(28) - (PlayerActivity.BUTTONS - 1 - i) * Ui.pf(89);
-            drawButton(c, i, cx, y(875), i == focusBtn);
+        for (int i = 0; i < kinds.length; i++) {
+            float cx = right - Ui.pf(28) - (kinds.length - 1 - i) * Ui.pf(89);
+            drawButton(c, kinds[i], cx, y(875), i == focusBtn);
         }
 
-        if (vod && durMs > 0) {
+        if (durMs > 0) {
             bar.set(left, y(930), right, y(944));
             bg.setColor(0x66FFFFFF);
             c.drawRoundRect(bar, Ui.pf(7), Ui.pf(7), bg);
@@ -291,7 +298,25 @@ final class ZapOverlay extends View {
         c.scale(Ui.k, Ui.k);
         line.setColor(ink);
         line.setStrokeWidth(3.2f);
-        if (i == 0) {
+        if (i == PlayerActivity.REPLAY) {
+            // A circular arrow going back.
+            r.set(-13, -13, 13, 13);
+            c.drawArc(r, -60, -280, false, line);
+            c.drawLine(-14, -9, -6, -11, line);
+            c.drawLine(-14, -9, -16, -1, line);
+            c.drawLine(0, -5, 0, 1, line);
+            c.drawLine(0, 1, 5, 4, line);
+        } else if (i == PlayerActivity.LIVE) {
+            // A dot with waves: the live broadcast.
+            bg.setColor(ink);
+            c.drawCircle(0, 0, 4.5f, bg);
+            r.set(-9, -9, 9, 9);
+            c.drawArc(r, -45, 90, false, line);
+            c.drawArc(r, 135, 90, false, line);
+            r.set(-15, -15, 15, 15);
+            c.drawArc(r, -45, 90, false, line);
+            c.drawArc(r, 135, 90, false, line);
+        } else if (i == 0) {
             bg.setColor(ink);
             c.drawPath(speaker, bg);
             r.set(-2, -8, 10, 8);

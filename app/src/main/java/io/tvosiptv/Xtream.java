@@ -54,6 +54,37 @@ final class Xtream {
         return o.optString(key, "").trim();
     }
 
+    /** The time zone the server reads replay start times in (its own, from the account answer); null when unknown. */
+    static String serverZone(Source s) {
+        try {
+            JSONObject o = new JSONObject(Http.string(api(base(s.server), s.user, s.pass, null)));
+            JSONObject info = o.optJSONObject("server_info");
+            String z = info == null ? "" : info.optString("timezone", "").trim();
+            return z.isEmpty() ? null : z;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * The address of a replay: the live address of the channel, with the start (in the server's zone, to the minute)
+     * and the length in minutes. Null for an address that is not an Xtream live one.
+     */
+    static String timeshift(Channel c, long startMs, long stopMs, String zone) {
+        int i = c.url.indexOf("/live/");
+        int dot = c.url.lastIndexOf('.');
+        if (i < 0 || dot < i) return null;
+        long minutes = Math.max(1L, (stopMs - startMs + 59999L) / 60000L);
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd:HH-mm", java.util.Locale.US);
+        java.util.TimeZone tz = zone == null ? null : java.util.TimeZone.getTimeZone(zone);
+        f.setTimeZone(tz == null ? java.util.TimeZone.getDefault() : tz);
+        String rest = c.url.substring(i + 6, dot);               // user/pass/id
+        int slash = rest.lastIndexOf('/');
+        if (slash < 0) return null;
+        return c.url.substring(0, i) + "/timeshift/" + rest.substring(0, slash) + "/" + minutes + "/"
+                + f.format(new java.util.Date(startMs)) + "/" + rest.substring(slash + 1) + ".ts";
+    }
+
     /** Throws when the server refuses the account. */
     static void check(Source s) throws IOException {
         String base = base(s.server);
@@ -94,8 +125,19 @@ final class Xtream {
                 JSONObject o = streams.getJSONObject(i);
                 String id = str(o, "stream_id");
                 if (id.isEmpty()) continue;
+                // A channel with replay (tv_archive) keeps its number of days in the info field: "arch:3".
+                String arch = "";
+                if ("1".equals(str(o, "tv_archive"))) {
+                    int days = 0;
+                    try {
+                        days = Integer.parseInt(str(o, "tv_archive_duration"));
+                    } catch (NumberFormatException e) {
+                        // The default below.
+                    }
+                    arch = "arch:" + (days > 0 ? days : 3);
+                }
                 out.add(new Channel(str(o, "name"), groupOf(names, o), str(o, "stream_icon"), prefix + id + ".m3u8",
-                        str(o, "epg_channel_id"), 0));
+                        str(o, "epg_channel_id"), 0, "", arch));
             }
             return out;
         } catch (JSONException e) {

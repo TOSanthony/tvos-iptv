@@ -43,6 +43,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 
@@ -52,8 +53,14 @@ import java.util.Locale;
  * next episode.
  */
 public class PlayerActivity extends Activity {
-    /** The round buttons over the video: 0 audio track, 1 subtitles. */
-    static final int BUTTONS = 2;
+    /** The round buttons over the video. */
+    static final int AUDIO = 0, SUBS = 1, REPLAY = 2, LIVE = 3;
+    /** The buttons shown now, left to right (the replay ones only on a channel that has replay). */
+    private int[] kinds = {AUDIO, SUBS};
+    /** The replay being played (null: the live broadcast, or a movie). */
+    private Epg.Prog replay;
+    /** The programmes the replay popup lists, in the order of its lines. */
+    private List<Epg.Prog> progs = new ArrayList<Epg.Prog>();
 
     /** One line of a button's popup. group is null for "Désactivés". */
     private static final class Opt {
@@ -109,6 +116,20 @@ public class PlayerActivity extends Activity {
             if (vod && player != null) {
                 overlay.setProgress(player.getCurrentPosition(), player.getDuration());
                 if (++ticks % 15 == 0) saveNow();
+            } else if (!vod && player != null && pos < list.size()) {
+                // A live channel: how far the programme on now has gone (guide); a replay: how far into the one being played.
+                long p = 0, d = 0;
+                if (replay != null) {
+                    d = replay.stop - replay.start;
+                    p = player.getCurrentPosition() + (replay.start % 60000L);
+                } else {
+                    Epg.Prog n = Epg.now(list.get(pos).epgId);
+                    if (n != null) {
+                        d = n.stop - n.start;
+                        p = System.currentTimeMillis() - n.start;
+                    }
+                }
+                overlay.setProgress(p, d);
             }
             handler.postDelayed(this, 1000);
         }
@@ -234,7 +255,7 @@ public class PlayerActivity extends Activity {
                 }
                 boolean network = e.errorCode >= 2000 && e.errorCode < 3000;
                 // Some channels exist in only one format: a live channel that isn't found (404) is tried in the other one first.
-                if (network && status == 404 && !vod && !otherFormat && player != null && pos < list.size()
+                if (network && status == 404 && !vod && replay == null && !otherFormat && player != null && pos < list.size()
                         && Source.XTREAM.equals(Prefs.get("type", "")) && list.get(pos).url.endsWith(".m3u8")) {
                     otherFormat = true;
                     String now = Library.streamUrl(list.get(pos));
@@ -305,6 +326,7 @@ public class PlayerActivity extends Activity {
         failed = false;
         retries = 0;
         otherFormat = false;
+        replay = null;
         saveNow();
         pos = i;
         Library.zapPos = i;
@@ -402,7 +424,10 @@ public class PlayerActivity extends Activity {
         if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
         if (vod) return vodKey(code, e.getRepeatCount() > 0);
         if (e.getRepeatCount() > 0) return true;
-        if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_CHANNEL_DOWN) {
+        if ((code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) && hasReplay()) {
+            // On a channel with replay, Left and Right open the buttons (Replay, Retour au direct, audio, subtitles).
+            openControls();
+        } else if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_CHANNEL_DOWN) {
             zap(-1);
         } else if (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_CHANNEL_UP) {
             zap(1);
@@ -455,8 +480,19 @@ public class PlayerActivity extends Activity {
         overlay.set(curName, baseSub, curCount);
     }
 
+    private boolean hasReplay() {
+        return !vod && pos < list.size() && list.get(pos).archiveDays() > 0
+                && Source.XTREAM.equals(Prefs.get("type", ""));
+    }
+
     private void openControls() {
         if (player == null) return;
+        if (hasReplay()) {
+            kinds = replay != null ? new int[] {REPLAY, LIVE, AUDIO, SUBS} : new int[] {REPLAY, AUDIO, SUBS};
+        } else {
+            kinds = new int[] {AUDIO, SUBS};
+        }
+        overlay.setButtons(kinds);
         mode = 1;
         btn = 0;
         handler.removeCallbacks(hideBanner);
@@ -491,9 +527,11 @@ public class PlayerActivity extends Activity {
         boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
         if (mode == 1) {
             if (code == KeyEvent.KEYCODE_DPAD_LEFT) btn = Math.max(0, btn - 1);
-            else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) btn = Math.min(BUTTONS - 1, btn + 1);
+            else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) btn = Math.min(kinds.length - 1, btn + 1);
             else if (code == KeyEvent.KEYCODE_DPAD_DOWN) closeControls(true);
-            else if (ok) openPopup(btn);
+            else if (ok && kinds[btn] == LIVE) backToLive();
+            else if (ok && kinds[btn] == REPLAY) openReplayPopup();
+            else if (ok) openPopup(kinds[btn]);
             if (mode == 1) overlay.setControls(true, btn);
         } else if (mode == 2) {
             if (code == KeyEvent.KEYCODE_DPAD_UP) sel = Math.max(0, sel - 1);
@@ -501,6 +539,115 @@ public class PlayerActivity extends Activity {
             else if (ok) choose(sel);
             if (mode == 2) overlay.setSelected(sel);
         }
+    }
+
+    private static String when(long ms) {
+        Calendar now = Calendar.getInstance();
+        Calendar t = Calendar.getInstance();
+        t.setTimeInMillis(ms);
+        int days = (int) ((startOfDay(now) - startOfDay(t)) / 86400000L);
+        String hm = Epg.clock(ms);
+        if (days <= 0) return hm;
+        if (days == 1) return "Hier " + hm;
+        String d = new java.text.SimpleDateFormat("EEE", Locale.FRENCH).format(new java.util.Date(ms));
+        return d.substring(0, 1).toUpperCase(Locale.FRENCH) + d.substring(1) + " " + hm;
+    }
+
+    private static long startOfDay(Calendar c) {
+        Calendar d = (Calendar) c.clone();
+        d.set(Calendar.HOUR_OF_DAY, 12);   // noon: a change of hour never moves the day
+        d.set(Calendar.MINUTE, 0);
+        d.set(Calendar.SECOND, 0);
+        d.set(Calendar.MILLISECOND, 0);
+        return d.getTimeInMillis();
+    }
+
+    /** The popup of the programmes already broadcast, newest first; the one being replayed is ticked. */
+    private void openReplayPopup() {
+        final Channel c = list.get(pos);
+        final int at = pos;
+        overlay.setCenter("Chargement du guide…");
+        Library.background(new Runnable() {
+            @Override public void run() {
+                final List<Epg.Prog> found = Epg.on() ? Epg.past(PlayerActivity.this, c.epgId, c.archiveDays())
+                        : new ArrayList<Epg.Prog>();
+                Library.ui(new Runnable() {
+                    @Override public void run() {
+                        if (player == null || pos != at || mode != 1) return;
+                        overlay.setCenter(null);
+                        if (found.isEmpty()) {
+                            android.widget.Toast.makeText(PlayerActivity.this, Epg.on()
+                                    ? "Aucun programme passé : mettez à jour le guide dans Réglages"
+                                    : "Activez le guide TV (EPG) dans Réglages", android.widget.Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        progs = found;
+                        String[] labels = new String[found.size()];
+                        boolean[] checked = new boolean[found.size()];
+                        sel = 0;
+                        opts.clear();
+                        for (int i = 0; i < labels.length; i++) {
+                            Epg.Prog g = found.get(i);
+                            labels[i] = when(g.start) + "  " + g.title;
+                            checked[i] = replay != null && replay.start == g.start;
+                            if (checked[i]) sel = i;
+                            opts.add(new Opt(labels[i], null, i, checked[i]));
+                        }
+                        mode = 2;
+                        overlay.showPopup("Replay", replay != null ? "En replay" : "En direct", labels, checked, sel);
+                    }
+                });
+            }
+        });
+    }
+
+    /** Plays a programme again from its start; the server's time zone is asked first (replay times are in it). */
+    private void startReplay(final Epg.Prog p) {
+        if (player == null) return;
+        final Channel c = list.get(pos);
+        final int at = pos;
+        replay = p;
+        failed = false;
+        retries = 0;
+        mode = 1;
+        overlay.hidePopup();
+        closeControls(false);
+        baseSub = "Replay · " + Epg.clock(p.start) + " " + p.title;
+        curCount = "";
+        showInfo();
+        overlay.setCenter("Chargement…");
+        flashBanner();
+        Library.background(new Runnable() {
+            @Override public void run() {
+                String zone = Prefs.get("srvtz", "");
+                if (zone.isEmpty()) {
+                    String z = Xtream.serverZone(Source.fromPrefs());
+                    if (z != null) {
+                        zone = z;
+                        Prefs.put("srvtz", z);
+                    }
+                }
+                final String url = Xtream.timeshift(c, p.start, p.stop, zone.isEmpty() ? null : zone);
+                Library.ui(new Runnable() {
+                    @Override public void run() {
+                        if (player == null || pos != at || replay != p) return;
+                        if (url == null) {
+                            failed = true;
+                            overlay.setCenter("Replay impossible pour cette chaîne");
+                            return;
+                        }
+                        player.setMediaItem(MediaItem.fromUri(url));
+                        player.prepare();
+                        player.setPlayWhenReady(true);
+                    }
+                });
+            }
+        });
+    }
+
+    private void backToLive() {
+        replay = null;
+        play(pos);
     }
 
     private static String nameOf(Format f, int n, boolean audio) {
@@ -520,7 +667,7 @@ public class PlayerActivity extends Activity {
 
     private void openPopup(int which) {
         if (player == null) return;
-        boolean audio = which == 0;
+        boolean audio = which == AUDIO;
         int type = audio ? C.TRACK_TYPE_AUDIO : C.TRACK_TYPE_TEXT;
         opts.clear();
         if (!audio) opts.add(new Opt("Désactivés", null, 0, false));
@@ -556,7 +703,11 @@ public class PlayerActivity extends Activity {
 
     private void choose(int i) {
         Opt o = opts.get(i);
-        boolean audio = btn == 0;
+        if (kinds[btn] == REPLAY) {
+            if (i < progs.size()) startReplay(progs.get(i));
+            return;
+        }
+        boolean audio = kinds[btn] == AUDIO;
         if (player != null && (o.group != null || (!audio && o.label.equals("Désactivés")))) {
             TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon();
             if (audio) {

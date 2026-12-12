@@ -37,6 +37,8 @@ final class Epg {
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     private static final long KEEP_MS = 24L * 3600 * 1000;
+    private static final long DAY_MS = 24L * 3600 * 1000;
+    private static final int MAX_REPLAY_DAYS = 3;
     private static final long AHEAD_MS = 8L * 3600 * 1000;
     static final long MAX_AGE = 12L * 3600 * 1000;
     private static volatile Map<String, Prog[]> map = Collections.emptyMap();
@@ -144,9 +146,24 @@ final class Epg {
     private static void download(Context ctx, Source s) throws Exception {
         SQLiteDatabase db = Db.get(ctx);
         Set<String> ids = new HashSet<String>();
-        Cursor c = db.rawQuery("SELECT DISTINCT epg FROM item WHERE kind=0 AND epg<>''", null);
+        // Channels with replay keep their past programmes too (up to 3 days), for the replay list.
+        Map<String, Long> past = new HashMap<String, Long>();
+        Cursor c = db.rawQuery("SELECT epg, info FROM item WHERE kind=0 AND epg<>''", null);
         try {
-            while (c.moveToNext()) ids.add(c.getString(0).toLowerCase());
+            while (c.moveToNext()) {
+                String id = c.getString(0).toLowerCase();
+                ids.add(id);
+                String info = c.getString(1);
+                if (info != null && info.startsWith("arch:")) {
+                    try {
+                        int days = Math.min(MAX_REPLAY_DAYS, Integer.parseInt(info.substring(5)));
+                        Long old = past.get(id);
+                        if (old == null || old < days * DAY_MS) past.put(id, days * DAY_MS);
+                    } catch (NumberFormatException e) {
+                        // No replay for this one.
+                    }
+                }
+            }
         } finally {
             c.close();
         }
@@ -178,8 +195,11 @@ final class Epg {
                                 title = p.nextText().trim();
                             }
                         }
-                        if (chan != null && !title.isEmpty() && stop > now && start < now + KEEP_MS && ids.contains(chan.toLowerCase())) {
-                            ins.bindString(1, chan.toLowerCase());
+                        String key = chan == null ? "" : chan.toLowerCase();
+                        Long back = past.get(key);
+                        if (!key.isEmpty() && !title.isEmpty() && stop > now - (back == null ? 0L : back)
+                                && start < now + KEEP_MS && ids.contains(key)) {
+                            ins.bindString(1, key);
                             ins.bindLong(2, start);
                             ins.bindLong(3, stop);
                             ins.bindString(4, title);
@@ -246,6 +266,28 @@ final class Epg {
         for (Map.Entry<String, List<Prog>> e : tmp.entrySet()) out.put(e.getKey(), e.getValue().toArray(new Prog[0]));
         map = out;
         loadedAt = now;
+    }
+
+    /** The programmes of a channel that have begun, newest first (the one on now included). Off the UI thread. */
+    static List<Prog> past(Context ctx, String id, int days) {
+        List<Prog> out = new ArrayList<Prog>();
+        if (id == null || id.isEmpty()) return out;
+        long now = System.currentTimeMillis();
+        long from = now - Math.min(days, MAX_REPLAY_DAYS) * DAY_MS;
+        Cursor c = Db.get(ctx).rawQuery("SELECT start,stop,title FROM epg WHERE chan=? AND stop>? AND start<? ORDER BY start DESC LIMIT 80",
+                new String[] {id.toLowerCase(), String.valueOf(from), String.valueOf(now)});
+        try {
+            while (c.moveToNext()) {
+                Prog g = new Prog();
+                g.start = c.getLong(0);
+                g.stop = c.getLong(1);
+                g.title = c.getString(2);
+                out.add(g);
+            }
+        } finally {
+            c.close();
+        }
+        return out;
     }
 
     /** The memory copy is old (the app stayed open for hours): read it again, quietly. */
