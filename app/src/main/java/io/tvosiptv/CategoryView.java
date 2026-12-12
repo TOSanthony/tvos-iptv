@@ -19,7 +19,7 @@ final class CategoryView extends View {
     private String shown = "";
     private boolean on;
     private static final java.util.regex.Pattern PREFIX = java.util.regex.Pattern.compile(
-            "^\\s*(?:FR|S[ée]ries?)\\s*[·•∙●|:\\-–.]\\s*", java.util.regex.Pattern.CASE_INSENSITIVE);
+            "^\\s*(?:FR\\s*[·•∙●|:\\-–.]\\s*|S[ée]ries?(?:\\s*[·•∙●|:\\-–.]\\s*|\\s+))", java.util.regex.Pattern.CASE_INSENSITIVE);
 
     CategoryView(Context c) {
         super(c);
