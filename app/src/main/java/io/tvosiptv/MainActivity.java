@@ -83,4 +83,8 @@ public class MainActivity extends Activity {
         if (screen instanceof Back && ((Back) screen).onBack()) return;
         super.onBackPressed();
     }
+
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        return super.dispatchKeyEvent(e) || Quiet.nav(this, e);
+    }
 }

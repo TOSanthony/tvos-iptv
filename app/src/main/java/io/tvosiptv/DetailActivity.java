@@ -407,4 +407,8 @@ public class DetailActivity extends Activity {
             return cur.size();
         }
     }
+
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        return super.dispatchKeyEvent(e) || Quiet.nav(this, e);
+    }
 }
