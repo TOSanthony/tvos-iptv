@@ -29,21 +29,23 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSoundEffectsEnabled(false);   // no Android navigation sounds
         if (!Prefs.hasSource()) {
             showLogin();
-        } else if (Library.ready) {
-            showHome(0);
         } else {
-            // The saved playlist can be long: it is read off the UI thread, and the home screen is built when it is in.
-            android.widget.TextView wait = new android.widget.TextView(this);
-            wait.setText("Chargement…");
-            wait.setTextColor(Look.sub());
-            wait.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Ui.pf(32));
-            wait.setGravity(android.view.Gravity.CENTER);
-            root.setBackgroundColor(Look.bg());
-            root.addView(wait, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            // The start screen stays at least a moment; the saved playlist is read off the UI thread meanwhile.
+            root.setBackgroundColor(0xFF000000);
+            root.addView(new SplashView(this), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            final long t0 = android.os.SystemClock.uptimeMillis();
             final MainActivity me = this;
             Library.background(new Runnable() {
                 @Override public void run() {
-                    Library.load(me);
+                    if (!Library.ready) Library.load(me);
+                    long wait = 1300 - (android.os.SystemClock.uptimeMillis() - t0);
+                    if (wait > 0) {
+                        try {
+                            Thread.sleep(wait);
+                        } catch (InterruptedException e) {
+                            // Goes on.
+                        }
+                    }
                     Library.ui(new Runnable() {
                         @Override public void run() {
                             if (!isDestroyed() && screen == null) showHome(0);
