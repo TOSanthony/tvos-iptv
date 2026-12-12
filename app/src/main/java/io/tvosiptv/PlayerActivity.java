@@ -73,7 +73,6 @@ public class PlayerActivity extends Activity {
     private int mode;
     /** The app's own volume for movies, 0 to 1: Android's does not reach every sound (a 5.1 track on HDMI). */
     private String baseSub = "";
-    private String audioInfo = "";
     private String curName = "";
     private String curCount = "";
     private int btn;
@@ -156,9 +155,9 @@ public class PlayerActivity extends Activity {
                 DefaultAudioSink.Builder b = new DefaultAudioSink.Builder(context)
                         .setEnableFloatOutput(enableFloatOutput)
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams);
-                // Unless the person asked for it: a Dolby or DTS track sent as it is (passthrough) skips the box's volume,
-                // as many movie files (MKV) carry one. Decoded, the volume keys work.
-                if (!"1".equals(Prefs.get("pass", "0"))) {
+                // Always decoded (never passed through as it is): a Dolby or DTS track sent as it is skips the box's
+                // volume, as many movie files (MKV) carry one. Decoded, the volume keys work.
+                {
                     b.setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES);
                     // 5.1 and 7.1 sound goes out in stereo: sent as it is, a TV on HDMI took it for a bitstream and
                     // gave the volume keys no hold on it (a 6-channel AC3 film, where a 2-channel AAC one worked).
@@ -193,18 +192,6 @@ public class PlayerActivity extends Activity {
                 .build();
         player.setAudioAttributes(new AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true);
-        player.addAnalyticsListener(new AnalyticsListener() {
-            @Override public void onAudioDecoderInitialized(AnalyticsListener.EventTime t, String decoder, long at, long took) {
-                audioInfo = audioInfo + " (" + decoder + ")";
-                showInfo();
-            }
-
-            @Override public void onAudioInputFormatChanged(AnalyticsListener.EventTime t, Format f, DecoderReuseEvaluation r) {
-                String mime = f.sampleMimeType == null ? "?" : f.sampleMimeType.replace("audio/", "");
-                audioInfo = mime + (f.channelCount > 0 ? " " + f.channelCount + " canaux" : "");
-                showInfo();
-            }
-        });
         player.setVideoSurfaceView(surface);
         player.addListener(new Player.Listener() {
             @Override public void onVideoSizeChanged(VideoSize v) {
@@ -318,7 +305,6 @@ public class PlayerActivity extends Activity {
             String guide = Epg.line(c.epgId);
             if (!guide.isEmpty()) baseSub = guide;
         }
-        audioInfo = "";
         showInfo();
         overlay.setCenter(null);
         flashBanner();
@@ -432,9 +418,9 @@ public class PlayerActivity extends Activity {
 
     // ---- The round buttons and their popup ----
 
-    /** The line under the title: what it is, and the sound being played (to tell what a film carries). */
+    /** The line under the title: the group, or the programme on now with the guide. */
     private void showInfo() {
-        overlay.set(curName, audioInfo.isEmpty() ? baseSub : baseSub + " · Son : " + audioInfo, curCount);
+        overlay.set(curName, baseSub, curCount);
     }
 
     private void openControls() {

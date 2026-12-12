@@ -27,7 +27,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
     private final MainActivity act;
     private final LinearLayout menu;
     private final View menuBox;
-    private final RowView theme, format, sound, clicks, tmdb, guide, groupsRow, update, appUpdate, change;
+    private final RowView theme, format, clicks, tmdb, guide, groupsRow, update, appUpdate, change;
     private final LinearLayout groupsBox;
     private final RecyclerView groupsList;
     private List<String> groupNames = new ArrayList<String>();
@@ -48,7 +48,6 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         menu.setGravity(Gravity.CENTER_HORIZONTAL);
         theme = row("Thème", "");
         format = row("Format des chaînes (Xtream)", "");
-        sound = row("Son Dolby / DTS direct", "");
         clicks = row("Sons de navigation", "");
         tmdb = row("Clé TMDB (affiches manquantes)", "");
         guide = row("Guide TV (EPG)", "");
@@ -59,7 +58,6 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         menu.addView(title("Réglages"));
         menu.addView(theme, rowParams());
         menu.addView(format, rowParams());
-        menu.addView(sound, rowParams());
         menu.addView(clicks, rowParams());
         menu.addView(tmdb, rowParams());
         menu.addView(guide, rowParams());
@@ -108,12 +106,6 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         format.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Prefs.put("ext", "ts".equals(Prefs.get("ext", "m3u8")) ? "m3u8" : "ts");
-                refreshValues();
-            }
-        });
-        sound.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                Prefs.put("pass", "1".equals(Prefs.get("pass", "0")) ? "0" : "1");
                 refreshValues();
             }
         });
@@ -206,7 +198,6 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         theme.set("Thème", THEMES[Prefs.themeMode()]);
         boolean xt = Source.XTREAM.equals(Prefs.get("type", ""));
         format.set("Format des chaînes (Xtream)", xt ? ("ts".equals(Prefs.get("ext", "m3u8")) ? "TS" : "M3U8 (HLS)") : "Sans objet");
-        sound.set("Son Dolby / DTS direct", "1".equals(Prefs.get("pass", "0")) ? "Oui" : "Non (volume de la box)");
         clicks.set("Sons de navigation", Click.on() ? "Oui" : "Non");
         tmdb.set("Clé TMDB (affiches manquantes)", Tmdb.key().isEmpty() ? "Non réglée" : "Réglée");
         guide.set("Guide TV (EPG)", Epg.summary());
