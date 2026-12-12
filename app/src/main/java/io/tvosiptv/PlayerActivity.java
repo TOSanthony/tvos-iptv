@@ -243,15 +243,15 @@ public class PlayerActivity extends Activity {
                     player.setPlayWhenReady(true);
                     return;
                 }
-                // A network error is tried again twice by itself, except a file that isn't there (404).
-                if (network && status != 404 && retries < 2 && player != null) {
+                // A network error is tried again three times by itself (a 404 too: the provider often gives it once, then answers).
+                if (network && retries < 3 && player != null) {
                     retries++;
                     overlay.setCenter("Nouvelle tentative…");
                     handler.postDelayed(new Runnable() {
                         @Override public void run() {
                             if (player != null && !failed) player.prepare();
                         }
-                    }, 2000);
+                    }, 1500);
                     return;
                 }
                 failed = true;
