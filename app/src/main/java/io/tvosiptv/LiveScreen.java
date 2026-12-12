@@ -95,6 +95,12 @@ final class LiveScreen extends Pane {
         reload();
     }
 
+    /** Down from the tabs goes to the group chip last chosen. */
+    @Override View downTarget() {
+        RecyclerView.ViewHolder vh = chips.findViewHolderForAdapterPosition(sel);
+        return vh == null ? null : vh.itemView;
+    }
+
     @Override void onShow() {
         reload();
     }
