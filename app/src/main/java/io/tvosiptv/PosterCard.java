@@ -31,6 +31,10 @@ final class PosterCard extends View {
     private final Rect src = new Rect();
     private final Path clip = new Path();
     private String shown = "";
+    /** The whole title: scrolls under the poster while focused when it doesn't fit. */
+    private String whole = "";
+    private float wholeWidth;
+    private long scrollFrom;
     private String letters = "";
     private String url;
     /** The entry this card shows now (cards are reused: an answer for another one is dropped). */
@@ -67,6 +71,9 @@ final class PosterCard extends View {
     void bind(Channel ch) {
         String name = ch.name == null ? "" : ch.name;
         letters = initialsOf(name);
+        whole = titled ? name : "";
+        wholeWidth = titled ? title.measureText(name) : 0f;
+        scrollFrom = 0;
         shown = titled ? TextUtils.ellipsize(name, title, Ui.pf(w) - Ui.pf(4), TextUtils.TruncateAt.END).toString() : "";
         url = ch.logo;
         cur = ch;
@@ -149,7 +156,18 @@ final class PosterCard extends View {
         if (!titled) return;
         animate().scaleX(gained ? 1.1f : 1f).scaleY(gained ? 1.1f : 1f).translationZ(gained ? Ui.pf(24) : 0f)
                 .setDuration(150).start();
+        if (gained) scrollFrom = android.os.SystemClock.uptimeMillis();
         invalidate();
+    }
+
+    /** How far the long title has slid left (px): waits, slides to its end, waits, starts again. */
+    private float slide(float room) {
+        float travel = wholeWidth - room + Ui.pf(8);
+        long dur = (long) (travel / Ui.pf(60) * 1000);
+        long t = (android.os.SystemClock.uptimeMillis() - scrollFrom) % (700 + dur + 900);
+        if (t < 700) return 0f;
+        if (t < 700 + dur) return travel * (t - 700) / (float) Math.max(1, dur);
+        return travel;
     }
 
     @Override protected void onDraw(Canvas c) {
@@ -188,7 +206,16 @@ final class PosterCard extends View {
         }
         if (titled) {
             title.setColor(isFocused() ? Look.text() : Look.sub());
-            c.drawText(shown, 0, ch + Ui.pf(T) - Ui.pf(14), title);
+            float base = ch + Ui.pf(T) - Ui.pf(14);
+            if (isFocused() && wholeWidth > cw - Ui.pf(4)) {
+                c.save();
+                c.clipRect(0, ch, cw, getHeight());
+                c.drawText(whole, -slide(cw), base, title);
+                c.restore();
+                postInvalidateOnAnimation();
+            } else {
+                c.drawText(shown, 0, base, title);
+            }
         }
     }
 }
