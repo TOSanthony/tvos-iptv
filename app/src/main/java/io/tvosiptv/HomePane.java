@@ -39,6 +39,7 @@ final class HomePane extends Pane {
     private List<History.Entry> resume = new ArrayList<History.Entry>();
     private List<History.Entry> recents = new ArrayList<History.Entry>();
     private String shown = null;
+    private final ScrollView sv;
 
     HomePane(MainActivity a) {
         super(a);
@@ -70,7 +71,7 @@ final class HomePane extends Pane {
                 Ui.px(PosterCard.H + PosterCard.T + 70)));
 
         // The rows are taller than the screen: the page scrolls to the row the focus goes to.
-        ScrollView sv = new ScrollView(a);
+        sv = new ScrollView(a);
         sv.setVerticalScrollBarEnabled(false);
         sv.setFocusable(false);
         sv.setClipChildren(true);
@@ -236,11 +237,52 @@ final class HomePane extends Pane {
         act.startActivity(new Intent(act, PlayerActivity.class));
     }
 
-    /** The ends of a row keep the focus. */
-    private static View.OnKeyListener ends(final RecyclerView.ViewHolder h, final RecyclerView.Adapter a) {
+    /** The rows that show something, top to bottom. */
+    private List<RecyclerView> shownRows() {
+        List<RecyclerView> out = new ArrayList<RecyclerView>();
+        if (resumeRv.getVisibility() == View.VISIBLE && !resume.isEmpty()) out.add(resumeRv);
+        if (liveRv.getVisibility() == View.VISIBLE && !recents.isEmpty()) out.add(liveRv);
+        if (addedRv.getVisibility() == View.VISIBLE && !added.isEmpty()) out.add(addedRv);
+        return out;
+    }
+
+    private View titleOf(RecyclerView r) {
+        return r == resumeRv ? resumeTitle : r == liveRv ? liveTitle : addedTitle;
+    }
+
+    /** Up and Down go from row to row by themselves (Android's search jumped to the tabs once the next row was out of sight). */
+    private void moveRow(RecyclerView from, int step, int pos) {
+        List<RecyclerView> rows = shownRows();
+        int at = rows.indexOf(from) + step;
+        if (at < 0 || at >= rows.size()) return;
+        final RecyclerView to = rows.get(at);
+        final int p = Math.min(pos, to.getAdapter().getItemCount() - 1);
+        sv.smoothScrollTo(0, Math.max(0, titleOf(to).getTop() - Ui.px(10)));
+        to.scrollToPosition(p);
+        to.post(new Runnable() {
+            @Override public void run() {
+                RecyclerView.ViewHolder vh = to.findViewHolderForAdapterPosition(p);
+                if (vh != null) vh.itemView.requestFocus();
+            }
+        });
+    }
+
+    /** The ends of a row keep the focus; Up and Down change row. */
+    private View.OnKeyListener ends(final RecyclerView.ViewHolder h, final RecyclerView.Adapter a) {
         return new View.OnKeyListener() {
             @Override public boolean onKey(View v, int code, KeyEvent e) {
                 int p = h.getBindingAdapterPosition();
+                if (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_UP) {
+                    RecyclerView rv = (RecyclerView) v.getParent();
+                    List<RecyclerView> rows = shownRows();
+                    int at = rows.indexOf(rv);
+                    if (at < 0 || p == RecyclerView.NO_POSITION) return false;
+                    boolean down = code == KeyEvent.KEYCODE_DPAD_DOWN;
+                    // Up from the first row is the way to the tabs (the home screen does that).
+                    if (!down && at == 0) return false;
+                    if (e.getAction() == KeyEvent.ACTION_DOWN) moveRow(rv, down ? 1 : -1, p);
+                    return true;
+                }
                 return (code == KeyEvent.KEYCODE_DPAD_LEFT && p == 0)
                         || (code == KeyEvent.KEYCODE_DPAD_RIGHT && p == a.getItemCount() - 1);
             }
