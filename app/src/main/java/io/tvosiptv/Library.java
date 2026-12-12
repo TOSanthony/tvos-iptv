@@ -206,6 +206,20 @@ final class Library {
         return l;
     }
 
+    /** Whether the playlist holds the providers' dates of addition for this kind (none until the list is read again after the update). Off the UI thread. */
+    static boolean hasAddedDates(int kind) {
+        try {
+            Cursor c = Db.get(app).rawQuery("SELECT 1 FROM item WHERE kind=? AND added>0 LIMIT 1", new String[]{String.valueOf(kind)});
+            try {
+                return c.moveToFirst();
+            } finally {
+                c.close();
+            }
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
     /** The same, when it is already in memory (so the UI thread can show it at once), else null. */
     static List<Channel> cachedItems(int kind, String group, int sort) {
         return GROUPS.get(kind + "\u0001" + group + "\u0001" + sort);

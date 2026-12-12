@@ -101,6 +101,20 @@ final class VodPane extends Pane {
                 Prefs.put("vodsort" + kind, String.valueOf(sort));
                 showSort();
                 updateGrid();
+                final String said = sort == 1 ? "Derniers ajouts d'abord" : "Ordre de la liste";
+                final int order = sort;
+                Library.background(new Runnable() {
+                    @Override public void run() {
+                        final boolean dates = order == 0 || Library.hasAddedDates(kind);
+                        Library.ui(new Runnable() {
+                            @Override public void run() {
+                                android.widget.Toast.makeText(act, dates ? said
+                                        : said + " : le fournisseur n'a donné aucune date, faites « Mettre à jour la liste » dans Réglages",
+                                        android.widget.Toast.LENGTH_LONG).show();
+                            }
+                        });
+                    }
+                });
             }
         });
         sortBtn.setOnKeyListener(new View.OnKeyListener() {
