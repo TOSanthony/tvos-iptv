@@ -82,11 +82,6 @@ final class HomeScreen extends FrameLayout implements MainActivity.Back {
 
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         int code = e.getKeyCode();
-        // Down does nothing on the tabs: OK goes into the page.
-        if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
-            View f = findFocus();
-            if (f != null && f.getParent() == bar) return true;
-        }
         if (click != null && e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0
                 && (code == android.view.KeyEvent.KEYCODE_DPAD_CENTER || code == android.view.KeyEvent.KEYCODE_ENTER)) click.open();
         return super.dispatchKeyEvent(e);

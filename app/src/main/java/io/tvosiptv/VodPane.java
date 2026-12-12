@@ -283,8 +283,15 @@ final class VodPane extends Pane {
         focusList();
     }
 
+    /** Down from the tabs goes to the list, on the category shown. */
+    @Override View downTarget() {
+        RecyclerView.ViewHolder vh = list.findViewHolderForAdapterPosition(sel);
+        return vh == null ? null : vh.itemView;
+    }
+
+    /** Up from the list goes to the tabs. */
     @Override boolean topEdge(View focused) {
-        return false;
+        return focused.getParent() == list;
     }
 
     /** Back from the grid goes to the list; from the list it goes to the tabs (the home screen does that). */
@@ -333,12 +340,15 @@ final class VodPane extends Pane {
             });
             h.view.setOnKeyListener(new View.OnKeyListener() {
                 @Override public boolean onKey(View v, int code, KeyEvent e) {
-                    // The ends of the list keep the focus: the way back to the tabs is Back.
+                    // Up from the first category goes to the tabs (the home screen does it); Down stays on the last.
                     int at = h.getBindingAdapterPosition();
-                    if ((code == KeyEvent.KEYCODE_DPAD_UP && at == 0)
-                            || (code == KeyEvent.KEYCODE_DPAD_DOWN && at == names.size() - 1)) return true;
-                    // Right does nothing: OK on a category goes to the grid.
-                    return code == KeyEvent.KEYCODE_DPAD_RIGHT;
+                    if (code == KeyEvent.KEYCODE_DPAD_DOWN && at == names.size() - 1) return true;
+                    // Right goes to the grid.
+                    if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                        if (e.getAction() == KeyEvent.ACTION_DOWN) focusGrid();
+                        return true;
+                    }
+                    return false;
                 }
             });
             h.view.setOnClickListener(new View.OnClickListener() {
@@ -397,8 +407,12 @@ final class VodPane extends Pane {
                             return true;
                         }
                     }
-                    // Left on the first column stays on the grid: only Back leaves it (to the list).
-                    return code == KeyEvent.KEYCODE_DPAD_LEFT && h.getBindingAdapterPosition() % COLUMNS == 0;
+                    // Left on the first column goes back to the list.
+                    if (code == KeyEvent.KEYCODE_DPAD_LEFT && h.getBindingAdapterPosition() % COLUMNS == 0) {
+                        if (e.getAction() == KeyEvent.ACTION_DOWN) focusList();
+                        return true;
+                    }
+                    return false;
                 }
             });
             c.setOnClickListener(new View.OnClickListener() {
