@@ -27,6 +27,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
     private final MainActivity act;
     private final LinearLayout menu;
     private final View menuBox;
+    private TextView pageTitle;
     private final RowView theme, format, clicks, tmdb, guide, groupsRow, update, appUpdate, change;
     private final LinearLayout groupsBox;
     private final RecyclerView groupsList;
@@ -55,7 +56,6 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         update = row("Mettre à jour la liste", "");
         appUpdate = row("Mise à jour de l'application", "");
         change = row("Changer de playlist", "");
-        menu.addView(title("Réglages"));
         menu.addView(theme, rowParams());
         menu.addView(format, rowParams());
         menu.addView(clicks, rowParams());
@@ -65,8 +65,14 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         menu.addView(update, rowParams());
         menu.addView(appUpdate, rowParams());
         menu.addView(change, rowParams());
-        LayoutParams mp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
-        mp.topMargin = Ui.px(10);
+        // As tvOS launcher's Settings: the title on top, the logo on the left, the list on the right.
+        pageTitle = title("Réglages");
+        pageTitle.setPadding(0, Ui.px(14), 0, 0);
+        addView(pageTitle, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        addView(new LogoView(a), new LayoutParams(Ui.px(1000), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START));
+        LayoutParams mp = new LayoutParams(Ui.px(790), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.TOP | Gravity.END);
+        mp.topMargin = Ui.px(100);
+        mp.rightMargin = Ui.px(95);
         // 11 lines don't fit the screen: the list scrolls (the focus brings the line into view).
         android.widget.ScrollView scroll = new android.widget.ScrollView(a);
         scroll.setFillViewport(false);
@@ -87,14 +93,16 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         groupsList.setFocusable(false);
         groupsList.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State s) {
-                out.set(0, 0, 0, Ui.px(14));
+                out.set(Ui.px(15), 0, Ui.px(15), Ui.px(14));
             }
         });
         groupsList.setAdapter(new GroupAdapter());
-        groupsBox.addView(groupsList, new LinearLayout.LayoutParams(Ui.px(1200), ViewGroup.LayoutParams.MATCH_PARENT));
+        groupsBox.addView(groupsList, new LinearLayout.LayoutParams(Ui.px(790), ViewGroup.LayoutParams.MATCH_PARENT));
         groupsBox.setVisibility(View.GONE);
-        LayoutParams gp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        gp.topMargin = Ui.px(10);
+        groupsTitle.setVisibility(View.GONE);   // the title at the top of the screen says it
+        LayoutParams gp = new LayoutParams(Ui.px(790), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.TOP | Gravity.END);
+        gp.topMargin = Ui.px(100);
+        gp.rightMargin = Ui.px(95);
         addView(groupsBox, gp);
 
         theme.setOnClickListener(new View.OnClickListener() {
@@ -160,13 +168,13 @@ final class SettingsScreen extends Pane implements Updates.Listener {
     }
 
     private RowView row(String title, String value) {
-        RowView r = new RowView(act);
+        RowView r = new RowView(act).launcherStyle();
         r.set(title, value);
         return r;
     }
 
     private LinearLayout.LayoutParams rowParams() {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Ui.px(1200), Ui.px(96));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Ui.px(760), Ui.px(66));
         p.bottomMargin = Ui.px(14);
         return p;
     }
@@ -310,7 +318,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
 
     private void showGroupList() {
         hold();
-        groupsTitle.setText(groupKind < 0 ? "Groupes affichés" : "Groupes · " + KINDS[groupKind]);
+        pageTitle.setText(groupKind < 0 ? "Groupes affichés" : "Groupes · " + KINDS[groupKind]);
         groupNames = groupKind < 0 ? new ArrayList<String>() : Library.groupNames(groupKind);
         groupsList.getAdapter().notifyDataSetChanged();
         groupsList.scrollToPosition(0);
@@ -331,6 +339,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
                 return true;
             }
             menuBox.setVisibility(View.VISIBLE);
+            pageTitle.setText("Réglages");
             groupsBox.setFocusable(false);
             groupsRow.requestFocus();
             groupsBox.setVisibility(View.GONE);
@@ -338,6 +347,47 @@ final class SettingsScreen extends Pane implements Updates.Listener {
             return true;
         }
         return false;
+    }
+
+    /** tvOS launcher's Settings: the logo (black on the light theme, white on the dark one) on the left, under it what the app is. */
+    private final class LogoView extends View {
+        private final android.graphics.Bitmap black, white;
+        private final android.graphics.Paint pic = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
+        private final android.graphics.Paint sub = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF box = new android.graphics.RectF();
+        private final String version;
+
+        LogoView(Context c) {
+            super(c);
+            black = android.graphics.BitmapFactory.decodeResource(c.getResources(), R.drawable.logo_black);
+            white = android.graphics.BitmapFactory.decodeResource(c.getResources(), R.drawable.logo_white);
+            sub.setTextAlign(android.graphics.Paint.Align.CENTER);
+            sub.setTextSize(Ui.pf(30));
+            sub.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            String v = "";
+            try {
+                v = "Version " + c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+            } catch (Exception e) {
+                // No version shown.
+            }
+            version = v;
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            android.graphics.Bitmap b = Look.dark ? white : black;
+            if (b == null) return;
+            float cx = Ui.pf(530);
+            float cy = getHeight() / 2f - Ui.pf(60);
+            float w = Ui.pf(540);
+            float h = w * b.getHeight() / b.getWidth();
+            box.set(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f);
+            c.drawBitmap(b, null, box, pic);
+            sub.setColor(Look.sub());
+            sub.setTextSize(Ui.pf(30));
+            c.drawText("Vos chaînes, films et séries", cx, box.bottom + Ui.pf(70), sub);
+            sub.setTextSize(Ui.pf(24));
+            c.drawText(version, cx, box.bottom + Ui.pf(112), sub);
+        }
     }
 
     /** First line: show all. Then one line per group, a check when it's shown. */
@@ -353,8 +403,8 @@ final class SettingsScreen extends Pane implements Updates.Listener {
 
         @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
             Context c = parent.getContext();
-            RowView r = new RowView(c);
-            r.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(96)));
+            RowView r = new RowView(c).launcherStyle();
+            r.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(66)));
             return new VH(r);
         }
 

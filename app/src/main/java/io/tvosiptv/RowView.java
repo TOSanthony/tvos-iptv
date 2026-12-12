@@ -18,6 +18,7 @@ final class RowView extends View {
     private String title = "";
     private String value = "";
     private String shown = "";
+    private boolean launcher;
 
     RowView(Context c) {
         super(c);
@@ -25,6 +26,13 @@ final class RowView extends View {
         setClickable(true);
         tx.setTextSize(Ui.pf(34));
         tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+    }
+
+    /** The look of tvOS launcher's lists: small corners, smaller text, and the focused row grows (as a tvOS row does). */
+    RowView launcherStyle() {
+        launcher = true;
+        tx.setTextSize(Ui.pf(30));
+        return this;
     }
 
     void set(String title, String value) {
@@ -50,17 +58,18 @@ final class RowView extends View {
 
     @Override protected void onFocusChanged(boolean gained, int direction, Rect previous) {
         super.onFocusChanged(gained, direction, previous);
+        if (launcher) animate().scaleX(gained ? 1.04f : 1f).scaleY(gained ? 1.06f : 1f).setDuration(120).start();
         invalidate();
     }
 
     @Override protected void onDraw(Canvas c) {
-        float rad = Ui.pf(30);
+        float rad = Ui.pf(launcher ? 10 : 30);
         r.set(0, 0, getWidth(), getHeight());
         boolean f = isFocused();
         bg.setColor(f ? Look.focusFill() : Look.row());
         c.drawRoundRect(r, rad, rad, bg);
         float y = getHeight() / 2f - (tx.descent() + tx.ascent()) / 2f;
-        float pad = Ui.pf(36);
+        float pad = Ui.pf(launcher ? 22 : 36);
         tx.setTextAlign(Paint.Align.LEFT);
         tx.setColor(f ? Look.focusText() : Look.text());
         c.drawText(shown, pad, y, tx);
