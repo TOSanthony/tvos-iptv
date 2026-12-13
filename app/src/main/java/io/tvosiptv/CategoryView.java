@@ -74,7 +74,7 @@ final class CategoryView extends View {
             c.drawRoundRect(r, rad, rad, bg);
             tx.setColor(Look.focusText());
         } else if (on) {
-            bg.setColor(Look.pill());
+            bg.setColor(Look.shown());
             c.drawRoundRect(r, rad, rad, bg);
             tx.setColor(Look.pillText());
         } else {

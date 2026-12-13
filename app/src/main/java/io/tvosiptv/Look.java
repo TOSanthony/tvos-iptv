@@ -28,6 +28,8 @@ final class Look {
     static int capsule() { return dark ? 0xFF2C2C2E : 0xFFD6E4E7; }
     static int pill() { return dark ? 0xFF6E6E73 : 0xFFFFFFFF; }
     static int pillText() { return dark ? 0xFFFFFFFF : 0xFF1C1C1E; }
+    /** The line shown in a list when the focus is elsewhere: grey in the light theme, so white stays the focus. */
+    static int shown() { return dark ? 0xFF6E6E73 : 0xFFBDCED2; }
     /** What tvOS draws under the focused item: a white pill with dark text. */
     static int focusFill() { return 0xFFFFFFFF; }
     static int focusText() { return 0xFF1C1C1E; }
