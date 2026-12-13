@@ -27,6 +27,7 @@ final class ZapOverlay extends View {
     private final RectF r = new RectF();
     private final RectF bar = new RectF();
     private final Path speaker = new Path();
+    private final Path rew = new Path();
     private final Path tick = new Path();
     private LinearGradient grad;
 
@@ -65,6 +66,10 @@ final class ZapOverlay extends View {
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeJoin(Paint.Join.ROUND);
         // Icons are drawn in a 56-unit square around 0,0, then scaled.
+        rew.moveTo(11, -11);
+        rew.lineTo(-5, 0);
+        rew.lineTo(11, 11);
+        rew.close();
         speaker.moveTo(-13, -5);
         speaker.lineTo(-6, -5);
         speaker.lineTo(3, -12);
@@ -301,7 +306,12 @@ final class ZapOverlay extends View {
         c.scale(Ui.k, Ui.k);
         line.setColor(ink);
         line.setStrokeWidth(3.2f);
-        if (i == PlayerActivity.REPLAY) {
+        if (i == PlayerActivity.RESTART) {
+            // Back to the start of the programme: a bar and a triangle pointing at it.
+            c.drawLine(-12, -11, -12, 11, line);
+            bg.setColor(ink);
+            c.drawPath(rew, bg);
+        } else if (i == PlayerActivity.REPLAY) {
             // A circular arrow going back.
             r.set(-13, -13, 13, 13);
             c.drawArc(r, -60, -280, false, line);

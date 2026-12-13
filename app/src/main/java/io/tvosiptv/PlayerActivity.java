@@ -54,7 +54,7 @@ import java.util.Locale;
  */
 public class PlayerActivity extends Activity {
     /** The round buttons over the video. */
-    static final int AUDIO = 0, SUBS = 1, REPLAY = 2, LIVE = 3;
+    static final int AUDIO = 0, SUBS = 1, REPLAY = 2, LIVE = 3, RESTART = 4;
     /** The buttons shown now, left to right (the replay ones only on a channel that has replay). */
     private int[] kinds = {AUDIO, SUBS};
     /** The replay being played (null: the live broadcast, or a movie). */
@@ -502,7 +502,7 @@ public class PlayerActivity extends Activity {
     private void openControls() {
         if (player == null) return;
         if (hasReplay()) {
-            kinds = replay != null ? new int[] {REPLAY, LIVE, AUDIO, SUBS} : new int[] {REPLAY, AUDIO, SUBS};
+            kinds = replay != null ? new int[] {RESTART, REPLAY, LIVE, AUDIO, SUBS} : new int[] {RESTART, REPLAY, AUDIO, SUBS};
         } else {
             kinds = new int[] {AUDIO, SUBS};
         }
@@ -544,6 +544,7 @@ public class PlayerActivity extends Activity {
             else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) btn = Math.min(kinds.length - 1, btn + 1);
             else if (code == KeyEvent.KEYCODE_DPAD_DOWN) closeControls(true);
             else if (ok && kinds[btn] == LIVE) backToLive();
+            else if (ok && kinds[btn] == RESTART) restartProgramme();
             else if (ok && kinds[btn] == REPLAY) openReplayPopup();
             else if (ok) openPopup(kinds[btn]);
             if (mode == 1) overlay.setControls(true, btn);
@@ -634,7 +635,7 @@ public class PlayerActivity extends Activity {
         overlay.setCenter("Chargement…");
         flashBanner();
         overlay.setVod(true);                 // the banner with the progress bar, as for a film
-        overlay.setButtons(new int[] {REPLAY, LIVE, AUDIO, SUBS});
+        overlay.setButtons(new int[] {RESTART, REPLAY, LIVE, AUDIO, SUBS});
         pendingAbs = -1;
         loadReplay(p.start);
     }
@@ -699,6 +700,42 @@ public class PlayerActivity extends Activity {
             overlay.setCenter("Chargement…");
             loadReplay(abs);
         }
+    }
+
+    /** The programme on now (or the one being replayed) again from its first minute. */
+    private void restartProgramme() {
+        if (replay != null) {
+            startReplay(replay);
+            return;
+        }
+        Channel c = list.get(pos);
+        Epg.Prog n = Epg.on() ? Epg.now(c.epgId) : null;
+        if (n != null) {
+            startReplay(n);
+            return;
+        }
+        // Not in the guide: the server's own list, the newest programme begun.
+        final int at = pos;
+        mode = 0;
+        closeControls(false);
+        overlay.setCenter("Chargement…");
+        Library.background(new Runnable() {
+            @Override public void run() {
+                final List<Epg.Prog> got = Xtream.archive(Source.fromPrefs(), list.get(at), list.get(at).archiveDays());
+                Library.ui(new Runnable() {
+                    @Override public void run() {
+                        if (player == null || pos != at) return;
+                        overlay.setCenter(null);
+                        if (got.isEmpty()) {
+                            android.widget.Toast.makeText(PlayerActivity.this,
+                                    "Début du programme introuvable : activez le guide TV dans Réglages", android.widget.Toast.LENGTH_LONG).show();
+                        } else {
+                            startReplay(got.get(0));
+                        }
+                    }
+                });
+            }
+        });
     }
 
     private void backToLive() {
