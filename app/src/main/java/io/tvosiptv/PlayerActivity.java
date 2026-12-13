@@ -383,7 +383,17 @@ public class PlayerActivity extends Activity {
         player.setPlayWhenReady(true);
     }
 
+    /** The programme on now and the next one, read again each time the banner comes up (the first read goes stale). */
+    private void refreshGuide() {
+        if (vod || replay != null || pos < 0 || pos >= list.size()) return;
+        Channel c = list.get(pos);
+        String guide = Epg.line(c.epgId);
+        baseSub = !guide.isEmpty() ? guide : c.group == null ? "" : c.group;
+        showInfo();
+    }
+
     private void flashBanner() {
+        refreshGuide();
         overlay.showBanner(true);
         handler.removeCallbacks(hideBanner);
         handler.postDelayed(hideBanner, 4000);
@@ -510,6 +520,7 @@ public class PlayerActivity extends Activity {
         mode = 1;
         btn = 0;
         handler.removeCallbacks(hideBanner);
+        refreshGuide();
         overlay.showBanner(true);
         overlay.setControls(true, btn);
     }
