@@ -34,6 +34,8 @@ public class DetailActivity extends Activity {
     private TextView metaView;
     private PanelButton play;
     private PanelButton again;
+    private PanelButton trailerBtn;
+    private String trailer = "";
     private RecyclerView seasonsRv;
     private RecyclerView epsRv;
     private final List<Episode> all = new ArrayList<Episode>();
@@ -216,6 +218,16 @@ public class DetailActivity extends Activity {
         // Reprendre (where the person stopped) on top when there is one, Lecture under it.
         buttons.addView(again, b1);
         buttons.addView(play, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        trailerBtn = new PanelButton(this, "Bande-annonce");
+        trailerBtn.setVisibility(View.GONE);
+        trailerBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                openTrailer();
+            }
+        });
+        LinearLayout.LayoutParams b3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        b3.topMargin = Ui.px(34);
+        buttons.addView(trailerBtn, b3);
         FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.px(400), Ui.px(245), Gravity.BOTTOM | Gravity.RIGHT);
         bl.rightMargin = Ui.px(105);
         bl.bottomMargin = Ui.px(60);
@@ -323,6 +335,25 @@ public class DetailActivity extends Activity {
     }
 
     /** A page with no summary from the provider takes TMDB's, when the person gave a key. */
+    /** Opens the trailer in the YouTube app of the TV (the app plays no YouTube video itself). */
+    private void openTrailer() {
+        String t = trailer.trim();
+        String web = t.startsWith("http") ? t : "https://www.youtube.com/watch?v=" + t;
+        String id = t;
+        int at = t.indexOf("v=");
+        if (at >= 0) id = t.substring(at + 2).split("[&#]")[0];
+        else if (t.contains("youtu.be/")) id = t.substring(t.indexOf("youtu.be/") + 9).split("[?&#]")[0];
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("vnd.youtube:" + id)));
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(web)));
+            } catch (Exception e2) {
+                android.widget.Toast.makeText(this, "YouTube n'est pas installé sur cette TV", android.widget.Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
     private void setPlot(CharSequence t) {
         if (moviePlot != null) moviePlot.setText(t.toString());
         else plotView.setText(t);
@@ -350,6 +381,10 @@ public class DetailActivity extends Activity {
         String plot = d.plot.isEmpty() ? ch.plot : d.plot;
         metaView.setText(d.meta.isEmpty() ? ch.info : d.meta);
         setPlot(plot);
+        if (backdropView != null) {
+            trailer = d.trailer;
+            labels();
+        }
         if (backdropView != null && !d.backdrop.isEmpty()) {
             Images.wide(d.backdrop, new Images.Got() {
                 @Override public void got(String u, android.graphics.Bitmap b) {
@@ -419,6 +454,8 @@ public class DetailActivity extends Activity {
             play.setLabel(r < 0 ? "Revoir" : "Lecture");
             again.setLabel("Reprendre à " + Resume.time(Math.max(0L, r)));
             again.setVisibility(r > 0 ? View.VISIBLE : View.GONE);
+            // A film not started yet offers its trailer under Lecture.
+            trailerBtn.setVisibility(r == 0 && !trailer.isEmpty() ? View.VISIBLE : View.GONE);
             return;
         }
         play.setLabel(r > 0 ? "Reprendre à " + Resume.time(r) : r < 0 ? "Revoir" : "Lecture");
