@@ -136,7 +136,7 @@ public class DetailActivity extends Activity {
         pd.setColor(0xCC101010);
         pd.setCornerRadius(Ui.pf(36));
         panel.setBackground(pd);
-        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(245), Gravity.BOTTOM);
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(330), Gravity.BOTTOM);
         pl.leftMargin = Ui.px(80);
         pl.rightMargin = Ui.px(80);
         pl.bottomMargin = Ui.px(60);
@@ -147,7 +147,7 @@ public class DetailActivity extends Activity {
         pic.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         FrameLayout.LayoutParams ppic = new FrameLayout.LayoutParams(Ui.px(175), Ui.px(206), Gravity.BOTTOM | Gravity.LEFT);
         ppic.leftMargin = Ui.px(111);   // centred between the panel's edge (80) and the text (317)
-        ppic.bottomMargin = Ui.px(80);
+        ppic.bottomMargin = Ui.px(122);
         root.addView(pic, ppic);
         if (ch.logo != null && ch.logo.startsWith("http")) {
             android.graphics.Bitmap have = Images.peek(ch.logo);
@@ -168,7 +168,7 @@ public class DetailActivity extends Activity {
         col.setClipChildren(false);
         FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(Ui.px(1050), Ui.px(205), Gravity.BOTTOM | Gravity.LEFT);
         cp.leftMargin = Ui.px(317);
-        cp.bottomMargin = Ui.px(80);
+        cp.bottomMargin = Ui.px(122);
         root.addView(col, cp);
 
         TextView title = new TextView(this);
@@ -228,7 +228,7 @@ public class DetailActivity extends Activity {
         LinearLayout.LayoutParams b3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         b3.topMargin = Ui.px(34);
         buttons.addView(trailerBtn, b3);
-        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.px(400), Ui.px(245), Gravity.BOTTOM | Gravity.RIGHT);
+        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.px(400), Ui.px(330), Gravity.BOTTOM | Gravity.RIGHT);
         bl.rightMargin = Ui.px(105);
         bl.bottomMargin = Ui.px(60);
         root.addView(buttons, bl);
