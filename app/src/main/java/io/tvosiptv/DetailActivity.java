@@ -464,7 +464,7 @@ public class DetailActivity extends Activity {
             again.setLabel("Reprendre à " + Resume.time(Math.max(0L, r)));
             again.setVisibility(r > 0 ? View.VISIBLE : View.GONE);
             // A film not started yet offers its trailer under Lecture.
-            trailerBtn.setVisibility(r <= 0 && !trailer.isEmpty() ? View.VISIBLE : View.GONE);
+            trailerBtn.setVisibility(!trailer.isEmpty() ? View.VISIBLE : View.GONE);
             return;
         }
         play.setLabel(r > 0 ? "Reprendre à " + Resume.time(r) : r < 0 ? "Revoir" : "Lecture");
