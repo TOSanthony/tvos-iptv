@@ -343,14 +343,23 @@ public class DetailActivity extends Activity {
         int at = t.indexOf("v=");
         if (at >= 0) id = t.substring(at + 2).split("[&#]")[0];
         else if (t.contains("youtu.be/")) id = t.substring(t.indexOf("youtu.be/") + 9).split("[?&#]")[0];
+        // The watch address with the video in it: YouTube's TV app plays it straight away (the vnd.youtube: one only opened its home).
+        String watch = "https://www.youtube.com/watch?v=" + id;
+        String[] apps = {"com.google.android.youtube.tv", "com.google.android.youtube", "com.google.android.youtube.tvunplugged", null};
+        for (String pkg : apps) {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(watch));
+                if (pkg != null) i.setPackage(pkg);
+                startActivity(i);
+                return;
+            } catch (Exception e) {
+                // The next one.
+            }
+        }
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("vnd.youtube:" + id)));
         } catch (Exception e) {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(web)));
-            } catch (Exception e2) {
-                android.widget.Toast.makeText(this, "YouTube n'est pas installé sur cette TV", android.widget.Toast.LENGTH_LONG).show();
-            }
+            android.widget.Toast.makeText(this, "YouTube n'est pas installé sur cette TV", android.widget.Toast.LENGTH_LONG).show();
         }
     }
 
