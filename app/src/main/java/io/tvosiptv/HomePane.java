@@ -199,18 +199,9 @@ final class HomePane extends Pane {
     }
 
     private void openVod(History.Entry e) {
-        Channel ch = e.channel();
-        if (e.kind == 1) {
-            List<Channel> one = new ArrayList<Channel>();
-            one.add(ch);
-            Library.zapList = one;
-            Library.zapPos = 0;
-            act.startActivity(new Intent(act, PlayerActivity.class));
-        } else {
-            // A series: its page picks the episode to go on with.
-            Library.detail = ch;
-            act.startActivity(new Intent(act, DetailActivity.class));
-        }
+        // A film or a series: its page, as from the grid (Reprendre à … is on it).
+        Library.detail = e.channel();
+        act.startActivity(new Intent(act, DetailActivity.class));
     }
 
     private void openAdded(Channel ch) {

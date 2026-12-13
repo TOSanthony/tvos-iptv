@@ -59,6 +59,14 @@ public class PlayerActivity extends Activity {
     private int[] kinds = {AUDIO, SUBS};
     /** The replay being played (null: the live broadcast, or a movie). */
     private Epg.Prog replay;
+    /** When the replay stream now playing begins (epoch ms, to the minute: the server starts on a minute), and the place asked for while the keys are still being pressed (-1: none). */
+    private long streamFrom;
+    private long pendingAbs = -1;
+    private final Runnable applySeek = new Runnable() {
+        @Override public void run() {
+            applyReplaySeek();
+        }
+    };
     /** The programmes the replay popup lists, in the order of its lines. */
     private List<Epg.Prog> progs = new ArrayList<Epg.Prog>();
 
@@ -121,7 +129,7 @@ public class PlayerActivity extends Activity {
                 long p = 0, d = 0;
                 if (replay != null) {
                     d = replay.stop - replay.start;
-                    p = player.getCurrentPosition() + (replay.start % 60000L);
+                    p = (pendingAbs >= 0 ? pendingAbs : streamFrom + player.getCurrentPosition()) - replay.start;
                 } else {
                     Epg.Prog n = Epg.now(list.get(pos).epgId);
                     if (n != null) {
@@ -303,6 +311,10 @@ public class PlayerActivity extends Activity {
 
     private void seek(long by) {
         if (player == null) return;
+        if (replay != null) {
+            replaySeek(by);
+            return;
+        }
         long d = player.getDuration();
         long t = Math.max(0L, player.getCurrentPosition() + by);
         if (d > 0 && t > d - 1000) t = Math.max(0L, d - 1000);
@@ -327,6 +339,8 @@ public class PlayerActivity extends Activity {
         retries = 0;
         otherFormat = false;
         replay = null;
+        pendingAbs = -1;
+        handler.removeCallbacks(applySeek);
         saveNow();
         pos = i;
         Library.zapPos = i;
@@ -422,7 +436,7 @@ public class PlayerActivity extends Activity {
         }
         if (!ours) return super.dispatchKeyEvent(e);
         if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
-        if (vod) return vodKey(code, e.getRepeatCount() > 0);
+        if (vod || replay != null) return vodKey(code, e.getRepeatCount() > 0);
         if (e.getRepeatCount() > 0) return true;
         if ((code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) && hasReplay()) {
             // On a channel with replay, Left and Right open the buttons (Replay, Retour au direct, audio, subtitles).
@@ -619,6 +633,18 @@ public class PlayerActivity extends Activity {
         showInfo();
         overlay.setCenter("Chargement…");
         flashBanner();
+        overlay.setVod(true);                 // the banner with the progress bar, as for a film
+        overlay.setButtons(new int[] {REPLAY, LIVE, AUDIO, SUBS});
+        pendingAbs = -1;
+        loadReplay(p.start);
+    }
+
+    /** Starts the replay stream of the programme being replayed at a place (epoch ms); the server counts in minutes. */
+    private void loadReplay(final long from) {
+        final Channel c = list.get(pos);
+        final int at = pos;
+        final Epg.Prog p = replay;
+        if (p == null) return;
         Library.background(new Runnable() {
             @Override public void run() {
                 String zone = Prefs.get("srvtz", "");
@@ -629,7 +655,7 @@ public class PlayerActivity extends Activity {
                         Prefs.put("srvtz", z);
                     }
                 }
-                final String url = Xtream.timeshift(c, p.start, p.stop, zone.isEmpty() ? null : zone);
+                final String url = Xtream.timeshift(c, from, p.stop, zone.isEmpty() ? null : zone);
                 Library.ui(new Runnable() {
                     @Override public void run() {
                         if (player == null || pos != at || replay != p) return;
@@ -638,6 +664,7 @@ public class PlayerActivity extends Activity {
                             overlay.setCenter("Replay impossible pour cette chaîne");
                             return;
                         }
+                        streamFrom = from - from % 60000L;
                         player.setMediaItem(MediaItem.fromUri(url));
                         player.prepare();
                         player.setPlayWhenReady(true);
@@ -645,6 +672,33 @@ public class PlayerActivity extends Activity {
                 });
             }
         });
+    }
+
+    /** Left / Right in a replay: the place moves at once on the bar, and the stream is asked again a moment after the last key. */
+    private void replaySeek(long by) {
+        if (player == null || replay == null) return;
+        long base = pendingAbs >= 0 ? pendingAbs : streamFrom + player.getCurrentPosition();
+        long last = Math.min(replay.stop, System.currentTimeMillis()) - 5000L;
+        long t = Math.max(replay.start, Math.min(base + by, Math.max(replay.start, last)));
+        pendingAbs = t;
+        overlay.setProgress(t - replay.start, replay.stop - replay.start);
+        flashBanner();
+        handler.removeCallbacks(applySeek);
+        handler.postDelayed(applySeek, 800);
+    }
+
+    private void applyReplaySeek() {
+        long abs = pendingAbs;
+        pendingAbs = -1;
+        if (abs < 0 || player == null || replay == null) return;
+        long inStream = abs - streamFrom;
+        long known = player.getDuration();
+        if (player.isCurrentMediaItemSeekable() && known > 0 && inStream >= 0 && inStream < known) {
+            player.seekTo(inStream);
+        } else {
+            overlay.setCenter("Chargement…");
+            loadReplay(abs);
+        }
     }
 
     private void backToLive() {
