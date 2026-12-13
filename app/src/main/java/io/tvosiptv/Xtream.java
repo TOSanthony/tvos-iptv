@@ -274,15 +274,6 @@ final class Xtream {
         return dot < 0 ? t : t.substring(0, dot);
     }
 
-    /** The watch address of a trailer given as a YouTube id or address; "" for anything else. */
-    private static String youtube(String t) {
-        t = t.trim();
-        if (t.matches("[A-Za-z0-9_-]{11}")) return "https://www.youtube.com/watch?v=" + t;
-        java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("(?:youtube\\.com/(?:watch\\?(?:.*&)?v=|embed/|shorts/)|youtu\\.be/)([A-Za-z0-9_-]{11})").matcher(t);
-        return m.find() ? "https://www.youtube.com/watch?v=" + m.group(1) : "";
-    }
-
     /** A film's or series' page is kept this long before the server is asked again. */
     private static final long PAGE_AGE = 7L * 24 * 3600 * 1000;
 
@@ -299,9 +290,6 @@ final class Xtream {
                 if (bd != null && bd.length() > 0) d.backdrop = bd.optString(0, "").trim();
                 else d.backdrop = str(info, "backdrop_path");
                 if (!d.backdrop.startsWith("http")) d.backdrop = "";
-                String t = str(info, "youtube_trailer");
-                if (t.isEmpty()) t = str(info, "trailer");
-                d.trailer = youtube(t);
                 d.trailer = str(info, "youtube_trailer");
                 if (d.trailer.isEmpty()) d.trailer = str(info, "trailer");
             }

@@ -10,8 +10,6 @@ final class Detail {
     String meta = "";
     /** A wide picture of the film (backdrop), "" when the server gives none. */
     String backdrop = "";
-    /** The YouTube video of the trailer (its address), "" when the server gives none. */
-    String trailer = "";
     /** The trailer's YouTube reference (an id or an address), "" when the server gives none. */
     String trailer = "";
     final List<Episode> episodes = new ArrayList<Episode>();
