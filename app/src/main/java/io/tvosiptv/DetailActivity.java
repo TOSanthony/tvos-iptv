@@ -36,6 +36,8 @@ public class DetailActivity extends Activity {
     private PanelButton again;
     private PanelButton trailerBtn;
     private String trailer = "";
+    private PanelButton trailerBtn;
+    private String trailer = "";
     private RecyclerView seasonsRv;
     private RecyclerView epsRv;
     private final List<Episode> all = new ArrayList<Episode>();
@@ -228,6 +230,20 @@ public class DetailActivity extends Activity {
         LinearLayout.LayoutParams b3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         b3.topMargin = Ui.px(34);
         buttons.addView(trailerBtn, b3);
+        // The trailer (YouTube's app opens it), under Lecture, for a film never watched.
+        trailerBtn = new PanelButton(this, "Bande-annonce");
+        trailerBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(trailer)));
+                } catch (Exception e) {
+                    android.widget.Toast.makeText(DetailActivity.this, "Aucune application YouTube sur cette TV", android.widget.Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tl.topMargin = Ui.px(34);
+        buttons.addView(trailerBtn, tl);
         FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.px(400), Ui.px(245), Gravity.BOTTOM | Gravity.RIGHT);
         bl.rightMargin = Ui.px(105);
         bl.bottomMargin = Ui.px(60);
@@ -381,6 +397,10 @@ public class DetailActivity extends Activity {
         String plot = d.plot.isEmpty() ? ch.plot : d.plot;
         metaView.setText(d.meta.isEmpty() ? ch.info : d.meta);
         setPlot(plot);
+        if (backdropView != null) {
+            trailer = d.trailer;
+            labels();
+        }
         if (backdropView != null) {
             trailer = d.trailer;
             labels();
