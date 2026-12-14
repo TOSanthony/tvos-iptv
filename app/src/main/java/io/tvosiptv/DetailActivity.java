@@ -230,7 +230,7 @@ public class DetailActivity extends Activity {
         title.setEllipsize(TextUtils.TruncateAt.END);
         FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(Ui.px(960), ViewGroup.LayoutParams.WRAP_CONTENT);
         tl.leftMargin = Ui.px(384);
-        tl.topMargin = Ui.px(100);
+        tl.topMargin = Ui.px(171);
         root.addView(title, tl);
 
         metaView = new TextView(this);
@@ -240,13 +240,13 @@ public class DetailActivity extends Activity {
         metaView.setEllipsize(TextUtils.TruncateAt.END);
         FrameLayout.LayoutParams ml = new FrameLayout.LayoutParams(Ui.px(960), ViewGroup.LayoutParams.WRAP_CONTENT);
         ml.leftMargin = Ui.px(384);
-        ml.topMargin = Ui.px(184);
+        ml.topMargin = Ui.px(255);
         root.addView(metaView, ml);
 
         moviePlot = new ScrollText(this, 30, 0xFFFFFFFF, 6);
         FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(Ui.px(860), Ui.px(190));
         pl.leftMargin = Ui.px(384);
-        pl.topMargin = Ui.px(262);
+        pl.topMargin = Ui.px(319);
         root.addView(moviePlot, pl);
 
         // Bande-annonce, then the seasons, one row.
@@ -256,7 +256,7 @@ public class DetailActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(Ui.px(1500), Ui.px(110));
         rl.leftMargin = Ui.px(376);
-        rl.topMargin = Ui.px(520);
+        rl.topMargin = Ui.px(613);   // the row is centred between the poster's foot (560) and the band (776)
         root.addView(row, rl);
 
         trailerBtn = new PanelButton(this, "Bande-annonce", 0, 80, 30, 10);
