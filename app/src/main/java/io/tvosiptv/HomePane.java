@@ -26,6 +26,11 @@ final class HomePane extends Pane {
     private final MainActivity act;
     private final TextView resumeTitle;
     private final TextView liveTitle;
+    private final TextView favTitle;
+    private final RecyclerView favRv;
+    private final FavAdapter favAd = new FavAdapter();
+    private List<Channel> favs = new ArrayList<Channel>();
+    private int favVersion = -1;
     private final TextView addedTitle;
     private final TextView empty;
     private final RecyclerView addedRv;
@@ -63,6 +68,16 @@ final class HomePane extends Pane {
         liveRv = row(liveAd);
         col.addView(liveRv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 Ui.px(ChannelCard.H + ChannelCard.T + 70)));
+
+        favTitle = title("Favoris");
+        LinearLayout.LayoutParams ft = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ft.topMargin = Ui.px(10);
+        col.addView(favTitle, ft);
+        favRv = row(favAd);
+        col.addView(favRv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                Ui.px(PosterCard.H + PosterCard.T + 70)));
+        favTitle.setVisibility(View.GONE);
+        favRv.setVisibility(View.GONE);
 
         addedTitle = title("Ajoutés récemment");
         LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -127,6 +142,7 @@ final class HomePane extends Pane {
         List<History.Entry> r = History.vod();
         List<History.Entry> l = History.live();
         loadAdded();
+        loadFavorites();
         String key = signature(r) + "|" + signature(l);
         if (key.equals(shown)) return;
         shown = key;
@@ -140,6 +156,18 @@ final class HomePane extends Pane {
         v = l.isEmpty() ? View.GONE : View.VISIBLE;
         liveTitle.setVisibility(v);
         liveRv.setVisibility(v);
+        showEmpty();
+    }
+
+    /** The titles the person put in their favourites: read again only when the list changed. */
+    private void loadFavorites() {
+        if (favVersion == Favorites.version) return;
+        favVersion = Favorites.version;
+        favs = Favorites.all();
+        favAd.notifyDataSetChanged();
+        int v = favs.isEmpty() ? View.GONE : View.VISIBLE;
+        favTitle.setVisibility(v);
+        favRv.setVisibility(v);
         showEmpty();
     }
 
@@ -165,7 +193,7 @@ final class HomePane extends Pane {
     }
 
     private void showEmpty() {
-        empty.setVisibility(resume.isEmpty() && recents.isEmpty() && added.isEmpty() ? View.VISIBLE : View.GONE);
+        empty.setVisibility(resume.isEmpty() && recents.isEmpty() && favs.isEmpty() && added.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     private static String signature(List<History.Entry> l) {
@@ -177,6 +205,7 @@ final class HomePane extends Pane {
     private RecyclerView firstRow() {
         if (!resume.isEmpty()) return resumeRv;
         if (!recents.isEmpty()) return liveRv;
+        if (!favs.isEmpty()) return favRv;
         return added.isEmpty() ? null : addedRv;
     }
 
@@ -235,12 +264,13 @@ final class HomePane extends Pane {
         List<RecyclerView> out = new ArrayList<RecyclerView>();
         if (resumeRv.getVisibility() == View.VISIBLE && !resume.isEmpty()) out.add(resumeRv);
         if (liveRv.getVisibility() == View.VISIBLE && !recents.isEmpty()) out.add(liveRv);
+        if (favRv.getVisibility() == View.VISIBLE && !favs.isEmpty()) out.add(favRv);
         if (addedRv.getVisibility() == View.VISIBLE && !added.isEmpty()) out.add(addedRv);
         return out;
     }
 
     private View titleOf(RecyclerView r) {
-        return r == resumeRv ? resumeTitle : r == liveRv ? liveTitle : addedTitle;
+        return r == resumeRv ? resumeTitle : r == liveRv ? liveTitle : r == favRv ? favTitle : addedTitle;
     }
 
     /** Up and Down go from row to row by themselves (Android's search jumped to the tabs once the next row was out of sight). */
@@ -380,6 +410,39 @@ final class HomePane extends Pane {
 
         @Override public int getItemCount() {
             return added.size();
+        }
+    }
+
+    private final class FavAdapter extends RecyclerView.Adapter<FavAdapter.VH> {
+        final class VH extends RecyclerView.ViewHolder {
+            final PosterCard card;
+
+            VH(PosterCard c) {
+                super(c);
+                card = c;
+            }
+        }
+
+        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
+            PosterCard c = new PosterCard(parent.getContext(), PosterCard.W, PosterCard.H, true);
+            c.setLayoutParams(new RecyclerView.LayoutParams(Ui.px(PosterCard.W), Ui.px(PosterCard.H + PosterCard.T)));
+            final VH h = new VH(c);
+            c.setOnKeyListener(ends(h, this));
+            c.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    int p = h.getBindingAdapterPosition();
+                    if (p != RecyclerView.NO_POSITION && p < favs.size()) openAdded(favs.get(p));
+                }
+            });
+            return h;
+        }
+
+        @Override public void onBindViewHolder(VH h, int pos) {
+            h.card.bind(favs.get(pos));
+        }
+
+        @Override public int getItemCount() {
+            return favs.size();
         }
     }
 }

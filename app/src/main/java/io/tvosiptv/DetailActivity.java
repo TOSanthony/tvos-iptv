@@ -34,6 +34,8 @@ public class DetailActivity extends Activity {
     private PanelButton play;
     private PanelButton again;
     private PanelButton trailerBtn;
+    private PanelButton favBtn;
+    private FrameLayout rootView;
     private String trailer = "";
     private ClipRecycler seasonsRv;
     private RecyclerView epsRv;
@@ -59,6 +61,7 @@ public class DetailActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Look.bg());
         root.setClipChildren(false);
+        rootView = root;
         if (!series) {
             buildMovieScreen(root);
             setContentView(root);
@@ -182,7 +185,16 @@ public class DetailActivity extends Activity {
         LinearLayout.LayoutParams b3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         b3.topMargin = Ui.px(34);
         buttons.addView(trailerBtn, b3);
-        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.px(400), Ui.px(330), Gravity.BOTTOM | Gravity.RIGHT);
+        favBtn = new PanelButton(this, Favorites.has(ch) ? "\u2212 Favoris" : "+ Favoris");
+        favBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                toggleFavorite();
+            }
+        });
+        LinearLayout.LayoutParams b4 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        b4.topMargin = Ui.px(34);
+        buttons.addView(favBtn, b4);
+        FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(Ui.px(400), Ui.px(440), Gravity.BOTTOM | Gravity.RIGHT);
         bl.rightMargin = Ui.px(105);
         bl.bottomMargin = Ui.px(60);
         root.addView(buttons, bl);
@@ -261,7 +273,7 @@ public class DetailActivity extends Activity {
         root.addView(row, rl);
 
         trailerBtn = new PanelButton(this, "Bande-annonce", 270, 80, 30, 10);
-        trailerBtn.setVisibility(View.INVISIBLE);
+        trailerBtn.setVisibility(View.GONE);
         trailerBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 openTrailer();
@@ -275,8 +287,26 @@ public class DetailActivity extends Activity {
             }
         });
         LinearLayout.LayoutParams tb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tb.rightMargin = Ui.px(44);   // the grid of seasons starts at x=698 and runs to the screen's edge (1222 wide)
+        tb.rightMargin = Ui.px(16);
         row.addView(trailerBtn, tb);
+
+        // Favoris: just a + (a - when the title is one already). Without a trailer it takes the trailer's place and the seasons move left.
+        favBtn = new PanelButton(this, Favorites.has(ch) ? "\u2212" : "+", 80, 80, 44, 10);
+        favBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                toggleFavorite();
+            }
+        });
+        favBtn.setOnKeyListener(seasonKeys);
+        favBtn.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean has) {
+                trailerFocused = has;
+                markSeasons();
+            }
+        });
+        LinearLayout.LayoutParams fb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        fb.rightMargin = Ui.px(16);   // the grid of seasons starts 16 after it
+        row.addView(favBtn, fb);
 
         // The seasons: a row that scrolls like the episodes' (same layout manager), clipped at its left edge so nothing slides over the trailer button.
         seasonsRv = new ClipRecycler(this);
@@ -295,18 +325,18 @@ public class DetailActivity extends Activity {
         seasonsRv.setItemAnimator(null);
         seasonsRv.setFocusable(false);
         seasonsRv.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        seasonsRv.setPadding(Ui.px(45), Ui.px(28), Ui.px(45), Ui.px(28));   // 45 on each side: with 7 buttons shown whole, 29 px of the next one show at each edge, as the episodes'
+        seasonsRv.setPadding(Ui.px(45), Ui.px(28), Ui.px(45), Ui.px(28));   // the real padding comes from the width (ClipRecycler.onSizeChanged)   // 45 on each side: with 7 buttons shown whole, 29 px of the next one show at each edge, as the episodes'
         seasonsRv.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State st) {
                 // No gap after the last button: the row ends flush with its padding, as the mockup.
                 RecyclerView.Adapter a = p.getAdapter();
                 boolean last = a != null && p.getChildAdapterPosition(v) == a.getItemCount() - 1;
-                out.set(0, 0, last ? 0 : Ui.px(16), 0);
+                // The first button sits at the grid's edge (the padding is only for the ones that have slid past it).
+                out.set(p.getChildAdapterPosition(v) == 0 ? -p.getPaddingLeft() : 0, 0, last ? 0 : Ui.px(16), 0);
             }
         });
         seasonsRv.itemW = Ui.px(148);
         seasonsRv.gap = Ui.px(16);
-        seasonsRv.whole = 7;
         seasonsRv.setAdapter(new SeasonAdapter());
         row.addView(seasonsRv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
@@ -376,14 +406,19 @@ public class DetailActivity extends Activity {
             if (!left && !right) return false;
             boolean down = e.getAction() == android.view.KeyEvent.ACTION_DOWN;
             if (v == trailerBtn) {
-                if (right && down && !seasonNums.isEmpty()) focusSeason(Math.max(0, seasonNums.indexOf(season)));
+                if (right && down) favBtn.requestFocus();
                 return true;   // nothing left of the trailer
+            }
+            if (v == favBtn) {
+                if (right && down && !seasonNums.isEmpty()) focusSeason(Math.max(0, seasonNums.indexOf(season)));
+                if (left && down && trailerBtn.getVisibility() == View.VISIBLE) trailerBtn.requestFocus();
+                return true;
             }
             int at = seasonsRv.getChildAdapterPosition(v);
             if (right && at == seasonNums.size() - 1) return true;
             if (left && at == 0) {
-                // The trailer button gets the focus directly.
-                if (down && trailerBtn.getVisibility() == View.VISIBLE) trailerBtn.requestFocus();
+                // The Favoris button gets the focus directly.
+                if (down) favBtn.requestFocus();
                 return true;
             }
             return false;
@@ -413,15 +448,20 @@ public class DetailActivity extends Activity {
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
             super.onSizeChanged(w, h, ow, oh);
             if (itemW <= 0 || whole <= 0 || w <= 0) return;
-            int room = whole * itemW + (whole - 1) * gap;
+            int n = whole > 0 ? whole : Math.max(1, (w - 2 * Ui.px(45) + gap) / (itemW + gap));   // as many whole buttons as fit with at least 45 on each side
+            int room = n * itemW + (n - 1) * gap;
             int left = Math.max(0, (w - room) / 2);
             int right = Math.max(0, w - room - left);
-            if (left != getPaddingLeft() || right != getPaddingRight()) setPadding(left, getPaddingTop(), right, getPaddingBottom());
+            if (left != getPaddingLeft() || right != getPaddingRight()) {
+                setPadding(left, getPaddingTop(), right, getPaddingBottom());
+                invalidateItemDecorations();
+            }
         }
 
         @Override protected void dispatchDraw(android.graphics.Canvas c) {
             c.save();
-            c.clipRect(0, -Ui.px(60), getWidth() + Ui.px(40), getHeight() + Ui.px(60));
+            // At the start the first button sits on the edge and its zoom spills a few pixels left of it.
+            c.clipRect(computeHorizontalScrollOffset() == 0 ? -Ui.px(10) : 0, -Ui.px(60), getWidth() + Ui.px(40), getHeight() + Ui.px(60));
             super.dispatchDraw(c);
             c.restore();
         }
@@ -637,6 +677,52 @@ public class DetailActivity extends Activity {
     }
 
     /** On the trailer button no season looks chosen; anywhere else the one shown is white. */
+    private TextView notice;
+    private final Runnable hideNotice = new Runnable() {
+        @Override public void run() {
+            if (notice != null) notice.animate().alpha(0f).setDuration(300).start();
+        }
+    };
+
+    /** The Favoris button: adds the title to the favourites or takes it out, and says so in a small pill at the top. */
+    private void toggleFavorite() {
+        boolean now = Favorites.toggle(ch);
+        syncFavorite();
+        showNotice(now ? "Ajouté aux favoris" : "Retiré des favoris");
+    }
+
+    private void syncFavorite() {
+        if (favBtn == null) return;
+        boolean f = Favorites.has(ch);
+        favBtn.setLabel(series ? (f ? "\u2212" : "+") : (f ? "\u2212 Favoris" : "+ Favoris"));
+    }
+
+    private void showNotice(String text) {
+        if (rootView == null) return;
+        if (notice == null) {
+            notice = new TextView(this);
+            notice.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(30));
+            notice.setTypeface(Ui.medium);
+            notice.setTextColor(0xFFFFFFFF);
+            notice.setGravity(Gravity.CENTER);
+            notice.setPadding(Ui.px(44), Ui.px(18), Ui.px(44), Ui.px(18));
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor(0xF02C2C2E);
+            bg.setCornerRadius(Ui.pf(40));
+            notice.setBackground(bg);
+            notice.setAlpha(0f);
+            FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            np.topMargin = Ui.px(60);
+            rootView.addView(notice, np);
+        }
+        notice.setText(text);
+        notice.bringToFront();
+        notice.removeCallbacks(hideNotice);
+        notice.animate().cancel();
+        notice.animate().alpha(1f).setDuration(150).start();
+        notice.postDelayed(hideNotice, 2000);
+    }
+
     private boolean trailerFocused;
 
     private void markSeasons() {
@@ -688,6 +774,7 @@ public class DetailActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         if (ch == null) return;
+        syncFavorite();
         // Back from the player: where the person stopped has moved.
         if (series) {
             if (!cur.isEmpty()) epsRv.getAdapter().notifyItemRangeChanged(0, cur.size());
@@ -699,7 +786,7 @@ public class DetailActivity extends Activity {
     private void labels() {
         long r = Resume.get(ch.url);
         if (series) {
-            trailerBtn.setVisibility(!trailer.isEmpty() ? View.VISIBLE : View.INVISIBLE);
+            trailerBtn.setVisibility(!trailer.isEmpty() ? View.VISIBLE : View.GONE);
             return;
         }
         if (backdropView != null) {
