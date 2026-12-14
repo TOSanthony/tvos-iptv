@@ -280,7 +280,16 @@ public class DetailActivity extends Activity {
 
         // The seasons: a row that scrolls like the episodes' (same layout manager), clipped at its left edge so nothing slides over the trailer button.
         seasonsRv = new ClipRecycler(this);
-        seasonsRv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+        seasonsRv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false) {
+            /**
+             * When a button takes the focus, RecyclerView asks to show its rectangle widened by the gap after it (and the
+             * zoom): the row slid 16 px too far towards the right. The row is asked about the button alone.
+             */
+            @Override public boolean requestChildRectangleOnScreen(RecyclerView parent, View child, Rect rect, boolean immediate, boolean focusedChildVisible) {
+                rect.set(0, 0, child.getWidth(), child.getHeight());
+                return super.requestChildRectangleOnScreen(parent, child, rect, immediate, focusedChildVisible);
+            }
+        });
         seasonsRv.setClipToPadding(false);
         seasonsRv.setClipChildren(false);
         seasonsRv.setItemAnimator(null);
@@ -387,12 +396,6 @@ public class DetailActivity extends Activity {
 
         ClipRecycler(Context c) {
             super(c);
-        }
-
-        /** A button that grows when it takes the focus would ask for 6 px more on each side while it zooms and push the row by that much: the row is asked about the button at its own size. */
-        @Override public boolean requestChildRectangleOnScreen(View child, android.graphics.Rect rect, boolean immediate) {
-            rect.set(0, 0, child.getWidth(), child.getHeight());
-            return super.requestChildRectangleOnScreen(child, rect, immediate);
         }
 
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
