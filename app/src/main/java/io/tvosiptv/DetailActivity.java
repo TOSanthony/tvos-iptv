@@ -292,6 +292,7 @@ public class DetailActivity extends Activity {
                 out.set(0, 0, Ui.px(16), 0);
             }
         });
+        seasonsRv.step = Ui.px(148) + Ui.px(16);
         seasonsRv.setAdapter(new SeasonAdapter());
         row.addView(seasonsRv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
@@ -360,8 +361,24 @@ public class DetailActivity extends Activity {
 
     /** A row that hides what has slid past its left edge, but lets the focus zoom and the shadow spill up, down and right. */
     private static final class ClipRecycler extends RecyclerView {
+        /** When set, the row moves by whole buttons: the focus reaching a button that is cut slides the row by one button's width, never by a sliver. */
+        int step;
+
         ClipRecycler(Context c) {
             super(c);
+        }
+
+        @Override public boolean requestChildRectangleOnScreen(View child, android.graphics.Rect rect, boolean immediate) {
+            if (step <= 0) return super.requestChildRectangleOnScreen(child, rect, immediate);
+            int left = child.getLeft(), right = child.getRight();
+            int from = getPaddingLeft(), to = getWidth() - getPaddingRight();
+            int dx = 0;
+            if (right > to) dx = (int) Math.ceil((right - to) / (double) step) * step;
+            else if (left < from) dx = -(int) Math.ceil((from - left) / (double) step) * step;
+            if (dx == 0) return false;
+            if (immediate) scrollBy(dx, 0);
+            else smoothScrollBy(dx, 0);
+            return true;
         }
 
         @Override protected void dispatchDraw(android.graphics.Canvas c) {
