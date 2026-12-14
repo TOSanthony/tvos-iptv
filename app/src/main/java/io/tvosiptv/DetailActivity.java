@@ -314,8 +314,18 @@ public class DetailActivity extends Activity {
         View band = new View(this);
         band.setBackgroundColor(0x73000000);
         root.addView(band, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(304), Gravity.BOTTOM));
-        epsRv = new RecyclerView(this);
-        epsRv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+        ClipRecycler eps = new ClipRecycler(this);
+        eps.itemW = Ui.px(EpisodeCard.W);   // 5 cards shown whole, the same bit of the next one at each edge
+        eps.gap = Ui.px(60);
+        eps.whole = 5;
+        epsRv = eps;
+        epsRv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false) {
+            /** The row is asked about the card alone, not widened by the gap after it (as the seasons'). */
+            @Override public boolean requestChildRectangleOnScreen(RecyclerView parent, View child, Rect rect, boolean immediate, boolean focusedChildVisible) {
+                rect.set(0, 0, child.getWidth(), child.getHeight());
+                return super.requestChildRectangleOnScreen(parent, child, rect, immediate, focusedChildVisible);
+            }
+        });
         epsRv.setClipToPadding(false);
         epsRv.setClipChildren(false);
         epsRv.setItemAnimator(null);
@@ -323,7 +333,9 @@ public class DetailActivity extends Activity {
         epsRv.setPadding(Ui.px(89), Ui.px(62), Ui.px(89), 0);
         epsRv.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State s) {
-                out.set(0, 0, Ui.px(60), 0);
+                RecyclerView.Adapter a = p.getAdapter();
+                boolean last = a != null && p.getChildAdapterPosition(v) == a.getItemCount() - 1;
+                out.set(0, 0, last ? 0 : Ui.px(60), 0);
             }
         });
         epsRv.setAdapter(new EpisodeAdapter());
