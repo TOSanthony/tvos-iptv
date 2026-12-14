@@ -289,7 +289,7 @@ public class DetailActivity extends Activity {
         // The band at the foot: the episodes of the season shown.
         View band = new View(this);
         band.setBackgroundColor(0x99000000);
-        root.addView(band, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(320), Gravity.BOTTOM));
+        root.addView(band, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(290), Gravity.BOTTOM));
         epsRv = new RecyclerView(this);
         epsRv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
         epsRv.setClipToPadding(false);
@@ -303,7 +303,7 @@ public class DetailActivity extends Activity {
             }
         });
         epsRv.setAdapter(new EpisodeAdapter());
-        FrameLayout.LayoutParams el = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(320), Gravity.BOTTOM);
+        FrameLayout.LayoutParams el = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(290), Gravity.BOTTOM);
         el.bottomMargin = Ui.px(0);
         root.addView(epsRv, el);
     }
@@ -593,6 +593,22 @@ public class DetailActivity extends Activity {
         }
     }
 
+    /** "S01E01 - Title", or just "S01E01" when the server's title is empty, only repeats the code, the series or "Episode 3". */
+    private String episodeName(Episode e) {
+        String code = String.format(java.util.Locale.ROOT, "S%02dE%02d", e.season, e.number);
+        String t = e.title == null ? "" : e.title.trim();
+        // "Show - S01E01 - Title", "S01E01 - Title", "1x01 - Title": what comes after the code.
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)\\bs\\d{1,2}\\s*[ex]\\s*\\d{1,3}\\b|\\b\\d{1,2}x\\d{1,3}\\b").matcher(t);
+        if (m.find()) t = t.substring(m.end());
+        t = t.replaceAll("^[\\s\\-–—:.·|]+", "").replaceAll("[\\s\\-–—:.·|]+$", "");
+        if (t.toLowerCase(java.util.Locale.ROOT).startsWith(ch.name.trim().toLowerCase(java.util.Locale.ROOT))) {
+            t = t.substring(ch.name.trim().length()).replaceAll("^[\\s\\-–—:.·|]+", "");
+        }
+        // "Episode 3", "Épisode 03", "Ep 3", "E3": nothing more than the number.
+        if (t.isEmpty() || t.matches("(?i)(épisode|episode|ep|e)\\.?\\s*0*\\d+")) return code;
+        return code + " - " + t;
+    }
+
     private final class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.VH> {
         final class VH extends RecyclerView.ViewHolder {
             final EpisodeCard card;
@@ -629,8 +645,7 @@ public class DetailActivity extends Activity {
         @Override public void onBindViewHolder(final VH h, int pos) {
             final Episode e = cur.get(pos);
             long r = Resume.get(e.url);
-            h.card.set("E" + e.number + (e.title == null || e.title.trim().isEmpty() ? "" : " · " + e.title.trim()),
-                    r < 0 ? "Vu" : r > 0 ? "Reprendre à " + Resume.time(r) : "");
+            h.card.set(episodeName(e), r < 0 ? "Vu" : r > 0 ? "Reprendre à " + Resume.time(r) : "");
             h.card.setPicture(null);
             h.card.wants = e.image;
             if (!e.image.isEmpty()) {

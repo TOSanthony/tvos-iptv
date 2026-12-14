@@ -16,7 +16,7 @@ import android.view.View;
 
 /** An episode in the band at the foot of a series' page: its picture (16:9), and under it "E3 · Title". */
 final class EpisodeCard extends View {
-    static final int W = 410, PIC_H = 230, H = 280;
+    static final int W = 330, PIC_H = 186, H = 236;
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pic = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -30,6 +30,9 @@ final class EpisodeCard extends View {
     private String title = "", badge = "";
     /** The address of the picture this card is waiting for (a recycled card ignores a late answer). */
     String wants = "";
+    private CharSequence shown = "";
+    private float wholeWidth;
+    private long scrollFrom;
 
     EpisodeCard(Context c) {
         super(c);
@@ -50,6 +53,9 @@ final class EpisodeCard extends View {
     void set(String title, String badge) {
         this.title = title;
         this.badge = badge;
+        wholeWidth = tx.measureText(title);
+        shown = TextUtils.ellipsize(title, tx, Ui.px(W), TextUtils.TruncateAt.END);
+        scrollFrom = android.os.SystemClock.uptimeMillis();
         invalidate();
     }
 
@@ -77,6 +83,7 @@ final class EpisodeCard extends View {
     @Override protected void onFocusChanged(boolean gained, int direction, Rect previous) {
         super.onFocusChanged(gained, direction, previous);
         animate().scaleX(gained ? 1.08f : 1f).scaleY(gained ? 1.08f : 1f).setDuration(120).start();
+        if (gained) scrollFrom = android.os.SystemClock.uptimeMillis();
         invalidate();
     }
 
@@ -94,7 +101,24 @@ final class EpisodeCard extends View {
         }
         if (isFocused()) c.drawRoundRect(box, rad, rad, ring);
         tx.setColor(isFocused() ? 0xFFFFFFFF : 0xFFB8B8BC);
-        CharSequence t = TextUtils.ellipsize(title, tx, Ui.px(W), TextUtils.TruncateAt.END);
-        c.drawText(t, 0, t.length(), 0, box.bottom + Ui.pf(38), tx);
+        float base = box.bottom + Ui.pf(38);
+        if (isFocused() && wholeWidth > Ui.px(W) - Ui.pf(4)) {   // too long: slides left while focused, waits, starts again
+            c.save();
+            c.clipRect(0, box.bottom, Ui.px(W), getHeight());
+            c.drawText(title, 0, title.length(), -slide(Ui.px(W)), base, tx);
+            c.restore();
+            postInvalidateOnAnimation();
+        } else {
+            c.drawText(shown, 0, shown.length(), 0, base, tx);
+        }
+    }
+
+    private float slide(float room) {
+        float travel = wholeWidth - room + Ui.pf(8);
+        long dur = (long) (travel / Ui.pf(60) * 1000);
+        long t = (android.os.SystemClock.uptimeMillis() - scrollFrom) % (700 + dur + 900);
+        if (t < 700) return 0f;
+        if (t < 700 + dur) return travel * (t - 700) / (float) Math.max(1, dur);
+        return travel;
     }
 }
