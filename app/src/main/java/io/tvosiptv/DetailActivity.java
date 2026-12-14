@@ -261,7 +261,7 @@ public class DetailActivity extends Activity {
         root.addView(row, rl);
 
         trailerBtn = new PanelButton(this, "Bande-annonce", 270, 80, 30, 10);
-        trailerBtn.setVisibility(View.GONE);
+        trailerBtn.setVisibility(View.INVISIBLE);
         trailerBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 openTrailer();
@@ -292,6 +292,9 @@ public class DetailActivity extends Activity {
                 out.set(0, 0, Ui.px(16), 0);
             }
         });
+        seasonsRv.itemW = Ui.px(148);
+        seasonsRv.gap = Ui.px(16);
+        seasonsRv.whole = 7;
         seasonsRv.setAdapter(new SeasonAdapter());
         row.addView(seasonsRv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
@@ -376,8 +379,20 @@ public class DetailActivity extends Activity {
 
     /** A row that hides what has slid past its left edge, but lets the focus zoom and the shadow spill up, down and right. */
     private static final class ClipRecycler extends RecyclerView {
+        /** The buttons that show whole (7) and their size and gap, in pixels: the padding is worked out from the real width so they fit whatever rounding the screen's scale gives. */
+        int itemW, gap, whole;
+
         ClipRecycler(Context c) {
             super(c);
+        }
+
+        @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
+            if (itemW <= 0 || whole <= 0 || w <= 0) return;
+            int room = whole * itemW + (whole - 1) * gap;
+            int left = Math.max(0, (w - room) / 2);
+            int right = Math.max(0, w - room - left);
+            if (left != getPaddingLeft() || right != getPaddingRight()) setPadding(left, getPaddingTop(), right, getPaddingBottom());
         }
 
         @Override protected void dispatchDraw(android.graphics.Canvas c) {
@@ -660,7 +675,7 @@ public class DetailActivity extends Activity {
     private void labels() {
         long r = Resume.get(ch.url);
         if (series) {
-            trailerBtn.setVisibility(!trailer.isEmpty() ? View.VISIBLE : View.GONE);
+            trailerBtn.setVisibility(!trailer.isEmpty() ? View.VISIBLE : View.INVISIBLE);
             return;
         }
         if (backdropView != null) {
