@@ -724,12 +724,12 @@ public class DetailActivity extends Activity {
             }
         });
         popList.setAdapter(new PopAdapter());
-        FrameLayout.LayoutParams ll = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(800));
+        FrameLayout.LayoutParams ll = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(620));   // seven lines
         ll.topMargin = Ui.px(120);
         panel.addView(popList, ll);
-        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(Ui.px(460), Ui.px(960));
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(Ui.px(460), Ui.px(740));
         pl.leftMargin = Ui.px(1380);
-        pl.topMargin = Ui.px(60);
+        pl.topMargin = Ui.px(170);   // centred on the screen: (1080 - 740) / 2
         popup.addView(panel, pl);
         root.addView(popup, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
@@ -743,7 +743,7 @@ public class DetailActivity extends Activity {
         popList.getAdapter().notifyDataSetChanged();
         popup.setVisibility(View.VISIBLE);
         int idx = Math.max(0, seasonNums.indexOf(season));
-        ((LinearLayoutManager) popList.getLayoutManager()).scrollToPositionWithOffset(idx, Ui.px(300));
+        ((LinearLayoutManager) popList.getLayoutManager()).scrollToPositionWithOffset(idx, Ui.px(240));
         focusChoice(idx, 8);
     }
 
