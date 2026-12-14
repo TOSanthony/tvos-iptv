@@ -289,7 +289,10 @@ public class DetailActivity extends Activity {
         seasonsRv.setPadding(Ui.px(45), Ui.px(28), Ui.px(45), Ui.px(28));   // 45 on each side: with 7 buttons shown whole, 29 px of the next one show at each edge, as the episodes'
         seasonsRv.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State st) {
-                out.set(0, 0, Ui.px(16), 0);
+                // No gap after the last button: the row ends flush with its padding, as the mockup.
+                RecyclerView.Adapter a = p.getAdapter();
+                boolean last = a != null && p.getChildAdapterPosition(v) == a.getItemCount() - 1;
+                out.set(0, 0, last ? 0 : Ui.px(16), 0);
             }
         });
         seasonsRv.itemW = Ui.px(148);
