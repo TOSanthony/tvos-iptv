@@ -20,7 +20,7 @@ import android.view.View;
  * a 30 radius both times, and its title centred under it ("S01E01 - Title", sliding when it is too long).
  */
 final class EpisodeCard extends View {
-    static final int W = 300, PIC_H = 180, H = 230;
+    static final int W = 300, PIC_H = 180, H = 250;
     /** What the picture gains with the focus, in design px: 26 each side (352), 20 up and 11 down (211). */
     private static final float GROW_X = 26f, GROW_UP = 20f, GROW_DOWN = 11f;
 
@@ -113,10 +113,10 @@ final class EpisodeCard extends View {
             fill.setColor(0xFF3A3A3C);
             c.drawText(badge, chip.left + pad, chip.centerY() - (chipTx.descent() + chipTx.ascent()) / 2f, chipTx);
         }
-        // The title stays where it is, centred under the resting picture.
+        // The title is centred under the picture: low at rest (28 under it), and 11 higher once focused, as the picture grows down by 11 (the mockup).
         boolean on = isFocused();
         tx.setColor(on ? 0xFFFFFFFF : 0xFFB0B0B4);
-        float base = ph + Ui.pf(16) + (-tx.ascent());
+        float base = ph + Ui.pf(28) - GROW_DOWN * Ui.k * grow + (-tx.ascent());
         if (on && wholeWidth > w - Ui.pf(4)) {   // too long: slides left while focused, waits, starts again
             c.save();
             c.clipRect(0, ph + Ui.pf(8), w, getHeight());

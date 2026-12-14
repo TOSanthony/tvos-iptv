@@ -311,7 +311,7 @@ public class DetailActivity extends Activity {
         epsRv.setClipChildren(false);
         epsRv.setItemAnimator(null);
         epsRv.setFocusable(false);
-        epsRv.setPadding(Ui.px(89), Ui.px(62), Ui.px(89), Ui.px(12));
+        epsRv.setPadding(Ui.px(89), Ui.px(62), Ui.px(89), 0);
         epsRv.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State s) {
                 out.set(0, 0, Ui.px(60), 0);
