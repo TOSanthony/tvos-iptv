@@ -286,10 +286,13 @@ public class DetailActivity extends Activity {
         seasonsScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         seasonsScroll.setFocusable(false);
         seasonsScroll.setClipToPadding(false);
+        seasonsScroll.setClipChildren(false);
         seasonsScroll.setSoundEffectsEnabled(false);
         seasonsBox = new LinearLayout(this);
         seasonsBox.setOrientation(LinearLayout.HORIZONTAL);
         seasonsBox.setGravity(Gravity.CENTER_VERTICAL);
+        seasonsBox.setClipChildren(false);   // the focus zoom and the shadow spill out of the buttons' own cells
+        seasonsBox.setClipToPadding(false);
         seasonsBox.setPadding(Ui.px(14), Ui.px(28), Ui.px(14), Ui.px(28));   // room for the zoom and the shadow
         seasonsScroll.addView(seasonsBox, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
         row.addView(seasonsScroll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
@@ -330,10 +333,22 @@ public class DetailActivity extends Activity {
             }
             boolean left = code == android.view.KeyEvent.KEYCODE_DPAD_LEFT, right = code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
             if (!left && !right) return false;
-            if (v == trailerBtn) return left;   // nothing left of the trailer
+            boolean down = e.getAction() == android.view.KeyEvent.ACTION_DOWN;
+            if (v == trailerBtn) {
+                if (right && down && !seasonBtns.isEmpty()) {
+                    int si = Math.max(0, seasonNums.indexOf(season));
+                    seasonBtns.get(si).requestFocus();
+                }
+                return true;   // nothing left of the trailer
+            }
             int at = seasonBtns.indexOf(v);
             if (right && at == seasonNums.size() - 1) return true;
-            return left && at == 0 && trailerBtn.getVisibility() != View.VISIBLE;
+            if (left && at == 0) {
+                // The scroll row would take this key and slide itself: the trailer button gets the focus directly.
+                if (down && trailerBtn.getVisibility() == View.VISIBLE) trailerBtn.requestFocus();
+                return true;
+            }
+            return false;
         }
     };
 
@@ -554,8 +569,10 @@ public class DetailActivity extends Activity {
             final int num = seasonNums.get(i);
             PanelButton p = new PanelButton(this, "Saison " + num, 148, 80, 30, 10);
             p.setOnKeyListener(seasonKeys);
+            final boolean first = i == 0;
             p.onFocus = new Runnable() {
                 @Override public void run() {
+                    if (first) seasonsScroll.smoothScrollTo(0, 0);   // the first season sits at the row's start, nothing cut
                     if (num != season) showSeason(num);
                 }
             };
