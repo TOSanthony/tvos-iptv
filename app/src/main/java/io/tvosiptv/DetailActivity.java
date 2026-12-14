@@ -35,7 +35,7 @@ public class DetailActivity extends Activity {
     private PanelButton again;
     private PanelButton trailerBtn;
     private String trailer = "";
-    private android.widget.HorizontalScrollView seasonsScroll;
+    private ClipScroll seasonsScroll;
     private LinearLayout seasonsBox;
     private final List<PanelButton> seasonBtns = new ArrayList<PanelButton>();
     private RecyclerView epsRv;
@@ -281,7 +281,7 @@ public class DetailActivity extends Activity {
         row.addView(trailerBtn, tb);
 
         // The seasons scroll in a box that clips at its own edges: nothing slides over the trailer button.
-        seasonsScroll = new android.widget.HorizontalScrollView(this);
+        seasonsScroll = new ClipScroll(this);
         seasonsScroll.setHorizontalScrollBarEnabled(false);
         seasonsScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         seasonsScroll.setFocusable(false);
@@ -346,6 +346,20 @@ public class DetailActivity extends Activity {
         fallback = b;
         fallbackIsBackdrop = backdrop;
         if (epsRv != null && !cur.isEmpty()) epsRv.getAdapter().notifyItemRangeChanged(0, cur.size());
+    }
+
+    /** A scroll row that hides what has slid past its left edge, but lets the focus zoom and the shadow spill up, down and right. */
+    private static final class ClipScroll extends android.widget.HorizontalScrollView {
+        ClipScroll(Context c) {
+            super(c);
+        }
+
+        @Override protected void dispatchDraw(android.graphics.Canvas c) {
+            c.save();
+            c.clipRect(getScrollX(), -Ui.px(60), getScrollX() + getWidth() + Ui.px(40), getHeight() + Ui.px(60));
+            super.dispatchDraw(c);
+            c.restore();
+        }
     }
 
     private boolean backdropSet;
@@ -661,25 +675,8 @@ public class DetailActivity extends Activity {
             final Episode e = cur.get(pos);
             long r = Resume.get(e.url);
             h.card.set(episodeName(e), r < 0 ? "Vu" : r > 0 ? "Reprendre à " + Resume.time(r) : "");
-            h.card.setPicture(null);
-            h.card.wants = e.image;
-            if (e.image.isEmpty()) {
-                h.card.setPicture(fallback);   // no picture of its own: the series'
-            } else {
-                android.graphics.Bitmap have = Images.peek(e.image);
-                if (have != null) {
-                    h.card.setPicture(have);
-                } else {
-                    final EpisodeCard card = h.card;
-                    final String url = e.image;
-                    h.card.setPicture(fallback);
-                    Images.load(url, 480, 270, new Images.Got() {
-                        @Override public void got(String u, android.graphics.Bitmap b) {
-                            if (!isDestroyed() && url.equals(card.wants)) card.setPicture(b);
-                        }
-                    });
-                }
-            }
+            h.card.wants = "";
+            h.card.setPicture(fallback);   // always the series' own picture (the episodes' are not used)
             h.card.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     int p = h.getBindingAdapterPosition();
