@@ -331,8 +331,8 @@ public class DetailActivity extends Activity {
                 // No gap after the last button: the row ends flush with its padding, as the mockup.
                 RecyclerView.Adapter a = p.getAdapter();
                 boolean last = a != null && p.getChildAdapterPosition(v) == a.getItemCount() - 1;
-                // The first button sits at the grid's edge (the padding is only for the ones that have slid past it).
-                out.set(p.getChildAdapterPosition(v) == 0 ? -p.getPaddingLeft() : 0, 0, last ? 0 : Ui.px(16), 0);
+                // The first button starts at the padding, like the others after they slide: the same margin at both ends.
+                out.set(0, 0, last ? 0 : Ui.px(16), 0);
             }
         });
         seasonsRv.itemW = Ui.px(148);
