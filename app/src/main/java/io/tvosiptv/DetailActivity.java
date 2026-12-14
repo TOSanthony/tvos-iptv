@@ -386,6 +386,12 @@ public class DetailActivity extends Activity {
             super(c);
         }
 
+        /** A button that grows when it takes the focus would ask for 6 px more on each side while it zooms and push the row by that much: the row is asked about the button at its own size. */
+        @Override public boolean requestChildRectangleOnScreen(View child, android.graphics.Rect rect, boolean immediate) {
+            rect.set(0, 0, child.getWidth(), child.getHeight());
+            return super.requestChildRectangleOnScreen(child, rect, immediate);
+        }
+
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
             super.onSizeChanged(w, h, ow, oh);
             if (itemW <= 0 || whole <= 0 || w <= 0) return;
