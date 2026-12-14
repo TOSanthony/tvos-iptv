@@ -255,12 +255,12 @@ public class DetailActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setClipChildren(false);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(Ui.px(1500), Ui.px(136));
-        rl.leftMargin = Ui.px(370);
+        FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(Ui.px(1920 - 384), Ui.px(136));
+        rl.leftMargin = Ui.px(384);   // the trailer button's left edge is the text's
         rl.topMargin = Ui.px(600);   // the row is centred between the poster's foot (560) and the band (776)
         root.addView(row, rl);
 
-        trailerBtn = new PanelButton(this, "Bande-annonce", 0, 80, 30, 10);
+        trailerBtn = new PanelButton(this, "Bande-annonce", 270, 80, 30, 10);
         trailerBtn.setVisibility(View.GONE);
         trailerBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -275,7 +275,7 @@ public class DetailActivity extends Activity {
             }
         });
         LinearLayout.LayoutParams tb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tb.rightMargin = Ui.px(26);
+        tb.rightMargin = Ui.px(44);   // the grid of seasons starts at x=698 and runs to the screen's edge (1222 wide)
         row.addView(trailerBtn, tb);
 
         // The seasons: a row that scrolls like the episodes' (same layout manager), clipped at its left edge so nothing slides over the trailer button.
@@ -286,13 +286,12 @@ public class DetailActivity extends Activity {
         seasonsRv.setItemAnimator(null);
         seasonsRv.setFocusable(false);
         seasonsRv.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        seasonsRv.setPadding(Ui.px(20), Ui.px(28), Ui.px(20), Ui.px(28));   // room for the zoom and the shadow
+        seasonsRv.setPadding(Ui.px(45), Ui.px(28), Ui.px(45), Ui.px(28));   // 45 on each side: with 7 buttons shown whole, 29 px of the next one show at each edge, as the episodes'
         seasonsRv.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State st) {
                 out.set(0, 0, Ui.px(16), 0);
             }
         });
-        seasonsRv.step = Ui.px(148) + Ui.px(16);
         seasonsRv.setAdapter(new SeasonAdapter());
         row.addView(seasonsRv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
@@ -362,46 +361,8 @@ public class DetailActivity extends Activity {
 
     /** A row that hides what has slid past its left edge, but lets the focus zoom and the shadow spill up, down and right. */
     private static final class ClipRecycler extends RecyclerView {
-        /** When set, the row moves by whole buttons: the focus reaching a button that is cut slides the row by one button's width, never by a sliver. */
-        int step;
-
         ClipRecycler(Context c) {
             super(c);
-        }
-
-        private int first;   // the index of the button the row is heading to have at its left edge
-
-        /**
-         * The row moves by whole buttons and always to a place worked out from the button's index, never from where the
-         * row is while it is still sliding: pressing fast can't leave it a few pixels off.
-         */
-        @Override public boolean requestChildRectangleOnScreen(View child, android.graphics.Rect rect, boolean immediate) {
-            if (step <= 0) return super.requestChildRectangleOnScreen(child, rect, immediate);
-            int i = getChildAdapterPosition(child);
-            int count = getAdapter() == null ? 0 : getAdapter().getItemCount();
-            if (i < 0 || count == 0) return false;
-            int room = getWidth() - getPaddingLeft() - getPaddingRight();
-            int n = Math.max(1, (room + Ui.px(16)) / step);   // buttons that fit whole
-            int target = first;
-            if (i < target) target = i;
-            else if (i >= target + n) target = i - n + 1;
-            target = Math.max(0, Math.min(target, Math.max(0, count - n)));
-            if (target == first && child.getLeft() >= getPaddingLeft() - 1 && child.getRight() <= getWidth() - getPaddingRight() + 1) return false;
-            first = target;
-            View anchor = null;
-            for (int k = 0; k < getChildCount(); k++) {
-                View v = getChildAt(k);
-                if (getChildAdapterPosition(v) == target) anchor = v;
-            }
-            if (anchor == null) {
-                scrollToPosition(target);
-                return true;
-            }
-            int dx = anchor.getLeft() - getPaddingLeft();
-            if (dx == 0) return false;
-            if (immediate) scrollBy(dx, 0);
-            else smoothScrollBy(dx, 0);
-            return true;
         }
 
         @Override protected void dispatchDraw(android.graphics.Canvas c) {
