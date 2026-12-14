@@ -272,7 +272,7 @@ public class DetailActivity extends Activity {
         rl.topMargin = Ui.px(600);   // the row is centred between the poster's foot (560) and the band (776)
         root.addView(row, rl);
 
-        trailerBtn = new PanelButton(this, "Bande-annonce", 270, 80, 30, 10);
+        trailerBtn = new PanelButton(this, "Bande-annonce", 270, 80, 30, 10).growBy(12.3f, 6.2f);
         trailerBtn.setVisibility(View.GONE);
         trailerBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -291,7 +291,7 @@ public class DetailActivity extends Activity {
         row.addView(trailerBtn, tb);
 
         // Favoris: just a + (a - when the title is one already). Without a trailer it takes the trailer's place and the seasons move left.
-        favBtn = new PanelButton(this, Favorites.has(ch) ? "\u2212" : "+", 80, 80, 44, 10);
+        favBtn = new PanelButton(this, Favorites.has(ch) ? "\u2212" : "+", 80, 80, 44, 10).growBy(12.3f, 6.2f);
         favBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 toggleFavorite();
@@ -744,7 +744,7 @@ public class DetailActivity extends Activity {
         }
 
         @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
-            PanelButton p = new PanelButton(parent.getContext(), "", 148, 80, 30, 10);
+            PanelButton p = new PanelButton(parent.getContext(), "", 148, 80, 30, 10).growBy(12.3f, 6.2f);
             p.setLayoutParams(new RecyclerView.LayoutParams(Ui.px(148), Ui.px(80)));
             p.setOnKeyListener(seasonKeys);
             return new VH(p);

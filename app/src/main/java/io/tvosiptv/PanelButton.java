@@ -18,6 +18,8 @@ final class PanelButton extends View {
     private final int wDesign, hDesign;
     private final float radius;
     private final float zoomX, zoomY;
+    /** When set (design px, the whole growth), the focus makes the button this much bigger whatever its width, so the gaps stay the same next to a wide button or a small one. */
+    private float growW, growH;
     private boolean on;
     /** Runs when the button gets the focus (a season button shows its season). */
     Runnable onFocus;
@@ -43,6 +45,12 @@ final class PanelButton extends View {
         setSoundEffectsEnabled(false);
     }
 
+    PanelButton growBy(float wDesign, float hDesign) {
+        growW = wDesign;
+        growH = hDesign;
+        return this;
+    }
+
     void setLabel(String s) {
         label = s;
         if (wDesign == 0) requestLayout();
@@ -65,7 +73,12 @@ final class PanelButton extends View {
     @Override protected void onFocusChanged(boolean gained, int direction, Rect previous) {
         super.onFocusChanged(gained, direction, previous);
         // 390 x 71 against 360 x 66.
-        animate().scaleX(gained ? zoomX : 1f).scaleY(gained ? zoomY : 1f).setDuration(120).start();
+        float sx = zoomX, sy = zoomY;
+        if (growW > 0 && getWidth() > 0 && getHeight() > 0) {
+            sx = (getWidth() + Ui.pf(growW)) / getWidth();
+            sy = (getHeight() + Ui.pf(growH)) / getHeight();
+        }
+        animate().scaleX(gained ? sx : 1f).scaleY(gained ? sy : 1f).setDuration(120).start();
         invalidate();
         if (gained && onFocus != null) onFocus.run();
     }
