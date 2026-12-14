@@ -71,8 +71,16 @@ final class PanelButton extends View {
 
     @Override protected void onDraw(Canvas c) {
         r.set(0, 0, getWidth(), getHeight());
-        bg.setColor(isFocused() ? 0xFFECECEC : on ? 0xD9A4A4A8 : 0xB3858588);
+        bg.setColor(isFocused() ? 0xFFECECEC : on ? 0xF2D2D2D6 : 0xB3858588);   // the chosen season stays bright
         c.drawRoundRect(r, Ui.pf(radius), Ui.pf(radius), bg);
+        if (on && !isFocused()) {
+            bg.setStyle(Paint.Style.STROKE);
+            bg.setStrokeWidth(Ui.pf(3));
+            bg.setColor(0xFFFFFFFF);
+            r.inset(Ui.pf(1.5f), Ui.pf(1.5f));
+            c.drawRoundRect(r, Ui.pf(radius), Ui.pf(radius), bg);
+            bg.setStyle(Paint.Style.FILL);
+        }
         tx.setColor(0xFF1C1C1E);
         c.drawText(label, getWidth() / 2f, getHeight() / 2f - (tx.descent() + tx.ascent()) / 2f, tx);
     }
