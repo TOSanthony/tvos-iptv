@@ -161,7 +161,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
         t.setText(s);
         t.setTextColor(Look.text());
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(52));
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setTypeface(Ui.medium);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, 0, 0, Ui.px(24));
         return t;
@@ -363,7 +363,7 @@ final class SettingsScreen extends Pane implements Updates.Listener {
             white = android.graphics.BitmapFactory.decodeResource(c.getResources(), R.drawable.logo_white);
             sub.setTextAlign(android.graphics.Paint.Align.CENTER);
             sub.setTextSize(Ui.pf(30));
-            sub.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            sub.setTypeface(Ui.medium);
             String v = "";
             try {
                 v = "Version " + c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;

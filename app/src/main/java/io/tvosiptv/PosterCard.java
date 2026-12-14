@@ -56,10 +56,10 @@ final class PosterCard extends View {
         setClickable(titled);
         title.setTextSize(Ui.pf(26));
         title.setTextAlign(Paint.Align.LEFT);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setTypeface(Ui.medium);
         initials.setTextSize(Ui.pf(w / 3f));
         initials.setTextAlign(Paint.Align.CENTER);
-        initials.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        initials.setTypeface(Ui.medium);
         initials.setColor(0xFFB0B0B5);
         setElevation(Ui.pf(2));
         setOutlineProvider(new ViewOutlineProvider() {

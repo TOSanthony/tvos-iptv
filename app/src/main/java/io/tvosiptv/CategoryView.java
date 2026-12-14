@@ -27,7 +27,7 @@ final class CategoryView extends View {
         setSoundEffectsEnabled(false);   // only the launcher-style click (Click), never Android's
         setClickable(true);
         tx.setTextSize(Ui.pf(34));
-        tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tx.setTypeface(Ui.medium);
     }
 
     void set(String s, boolean selected) {

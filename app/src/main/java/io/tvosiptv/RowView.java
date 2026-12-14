@@ -26,7 +26,7 @@ final class RowView extends View {
         setSoundEffectsEnabled(false);   // only the launcher-style click (Click), never Android's
         setClickable(true);
         tx.setTextSize(Ui.pf(34));
-        tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tx.setTypeface(Ui.medium);
     }
 
     /** The look of tvOS launcher's lists: small corners, smaller text, and the focused row grows (as a tvOS row does). */

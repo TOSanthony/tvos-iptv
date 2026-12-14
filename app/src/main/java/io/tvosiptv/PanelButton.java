@@ -37,7 +37,7 @@ final class PanelButton extends View {
         this.zoomY = 1.077f;
         tx.setTextSize(Ui.pf(textDesign));
         tx.setTextAlign(Paint.Align.CENTER);
-        tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tx.setTypeface(Ui.medium);
         setFocusable(true);
         setClickable(true);
         setSoundEffectsEnabled(false);

@@ -46,10 +46,10 @@ final class EpisodeCard extends View {
         super(c);
         fill.setColor(0xFF3A3A3C);
         tx.setTextSize(Ui.pf(28));
-        tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tx.setTypeface(Ui.medium);
         chipTx.setTextSize(Ui.pf(20));
         chipTx.setColor(0xFFFFFFFF);
-        chipTx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        chipTx.setTypeface(Ui.medium);
         setFocusable(true);
         setClickable(true);
         setSoundEffectsEnabled(false);

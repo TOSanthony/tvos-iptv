@@ -21,7 +21,7 @@ final class ScrollText extends View {
         super(c);
         tp.setTextSize(Ui.pf(sizeDesignPx));
         tp.setColor(color);
-        tp.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        tp.setTypeface(Ui.regular);
         spacing = Ui.pf(spacingDesignPx);
         setFocusable(false);
     }

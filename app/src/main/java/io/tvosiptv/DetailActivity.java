@@ -129,7 +129,7 @@ public class DetailActivity extends Activity {
         title.setText(ch.name);
         title.setTextColor(0xFFFFFFFF);
         title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(32));
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setTypeface(Ui.bold);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         col.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -142,7 +142,7 @@ public class DetailActivity extends Activity {
         metaView = new TextView(this);
         metaView.setTextColor(0xFFFFFFFF);
         metaView.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(24));
-        metaView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        metaView.setTypeface(Ui.medium);
         metaView.setMaxLines(2);
         metaView.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams mv = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -226,7 +226,7 @@ public class DetailActivity extends Activity {
         title.setText(ch.name);
         title.setTextColor(0xFFFFFFFF);
         title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(56));
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setTypeface(Ui.medium);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(Ui.px(960), ViewGroup.LayoutParams.WRAP_CONTENT);

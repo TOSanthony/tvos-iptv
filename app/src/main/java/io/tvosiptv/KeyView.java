@@ -33,7 +33,7 @@ final class KeyView extends View {
         setSoundEffectsEnabled(false);   // only the launcher-style click (Click), never Android's
         setClickable(true);
         tx.setTextAlign(Paint.Align.CENTER);
-        tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tx.setTypeface(Ui.medium);
         tx.setTextSize(Ui.pf(type == LETTER ? 46 : 22));
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);

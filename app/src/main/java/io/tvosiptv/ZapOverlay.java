@@ -61,7 +61,7 @@ final class ZapOverlay extends View {
     ZapOverlay(Context c) {
         super(c);
         setFocusable(false);
-        tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tx.setTypeface(Ui.medium);
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeJoin(Paint.Join.ROUND);

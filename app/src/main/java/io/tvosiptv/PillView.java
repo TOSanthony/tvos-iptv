@@ -34,7 +34,7 @@ final class PillView extends View {
         this.textPx = Ui.pf(textDesignPx);
         tx.setTextSize(textPx);
         tx.setTextAlign(Paint.Align.CENTER);
-        tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tx.setTypeface(Ui.medium);
         setFocusable(true);
         setSoundEffectsEnabled(false);   // only the launcher-style click (Click), never Android's
         setClickable(true);

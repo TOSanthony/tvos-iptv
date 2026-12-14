@@ -20,7 +20,7 @@ final class TipView extends View {
     TipView(Context c) {
         super(c);
         tx.setTextSize(Ui.pf(30));
-        tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tx.setTypeface(Ui.medium);
     }
 
     private float gap() {

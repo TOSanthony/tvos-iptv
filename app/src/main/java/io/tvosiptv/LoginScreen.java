@@ -39,7 +39,7 @@ final class LoginScreen extends FrameLayout implements MainActivity.Back {
         col.setClipChildren(false);
 
         TextView title = text("Connexion", 60, Look.text());
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setTypeface(Ui.medium);
         col.addView(title);
         TextView sub = text("Entrez les identifiants de votre abonnement IPTV.", 30, Look.sub());
         col.addView(sub, params(0, 10));

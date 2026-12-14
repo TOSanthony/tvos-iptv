@@ -43,10 +43,10 @@ final class ChannelCard extends View {
         setClickable(true);
         title.setTextSize(Ui.pf(27));
         title.setTextAlign(Paint.Align.CENTER);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setTypeface(Ui.medium);
         initials.setTextSize(Ui.pf(64));
         initials.setTextAlign(Paint.Align.CENTER);
-        initials.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        initials.setTypeface(Ui.medium);
         initials.setColor(0xFFB0B0B5);
         progText.setTextSize(Ui.pf(22));
         progText.setTextAlign(Paint.Align.CENTER);

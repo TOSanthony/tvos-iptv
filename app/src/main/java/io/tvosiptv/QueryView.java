@@ -18,7 +18,7 @@ final class QueryView extends View {
     QueryView(Context c) {
         super(c);
         tx.setTextSize(Ui.pf(58));
-        tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tx.setTypeface(Ui.medium);
         icon.setStyle(Paint.Style.STROKE);
         icon.setStrokeCap(Paint.Cap.ROUND);
         icon.setStrokeWidth(Ui.pf(5));

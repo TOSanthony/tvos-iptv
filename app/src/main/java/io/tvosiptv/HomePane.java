@@ -95,7 +95,7 @@ final class HomePane extends Pane {
         t.setText(text);
         t.setTextColor(Look.text());
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(38));
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setTypeface(Ui.medium);
         t.setPadding(Ui.px(90), Ui.px(8), 0, 0);
         return t;
     }
