@@ -13,6 +13,7 @@ final class PanelButton extends View {
     private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tx = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
+    private final RectF shadow = new RectF();
     private String label;
     private final int wDesign, hDesign;
     private final float radius;
@@ -71,16 +72,16 @@ final class PanelButton extends View {
 
     @Override protected void onDraw(Canvas c) {
         r.set(0, 0, getWidth(), getHeight());
-        bg.setColor(isFocused() ? 0xFFECECEC : on ? 0xF2D2D2D6 : 0xB3858588);   // the chosen season stays bright
-        c.drawRoundRect(r, Ui.pf(radius), Ui.pf(radius), bg);
-        if (on && !isFocused()) {
-            bg.setStyle(Paint.Style.STROKE);
-            bg.setStrokeWidth(Ui.pf(3));
-            bg.setColor(0xFFFFFFFF);
-            r.inset(Ui.pf(1.5f), Ui.pf(1.5f));
-            c.drawRoundRect(r, Ui.pf(radius), Ui.pf(radius), bg);
-            bg.setStyle(Paint.Style.FILL);
+        if (on || isFocused()) {   // white buttons float: a soft shadow under them, drawn by hand (no layer, no allocation)
+            for (int i = 4; i >= 1; i--) {
+                bg.setColor(0x16000000);
+                float g = Ui.pf(i * 3f);
+                shadow.set(-g, -g + Ui.pf(7), r.width() + g, r.height() + g + Ui.pf(7));
+                c.drawRoundRect(shadow, Ui.pf(radius) + g, Ui.pf(radius) + g, bg);
+            }
         }
+        bg.setColor(isFocused() ? 0xFFECECEC : on ? 0xFFFFFFFF : 0xB3858588);   // the chosen season is white
+        c.drawRoundRect(r, Ui.pf(radius), Ui.pf(radius), bg);
         tx.setColor(0xFF1C1C1E);
         c.drawText(label, getWidth() / 2f, getHeight() / 2f - (tx.descent() + tx.ascent()) / 2f, tx);
     }

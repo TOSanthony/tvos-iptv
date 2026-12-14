@@ -217,6 +217,7 @@ public class DetailActivity extends Activity {
                     if (isDestroyed()) return;
                     pic.setImageBitmap(b);
                     if (!backdropSet) setSoft(b);
+                    setFallback(b, false);
                 }
             });
         }
@@ -254,9 +255,9 @@ public class DetailActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setClipChildren(false);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(Ui.px(1500), Ui.px(110));
-        rl.leftMargin = Ui.px(376);
-        rl.topMargin = Ui.px(613);   // the row is centred between the poster's foot (560) and the band (776)
+        FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(Ui.px(1500), Ui.px(136));
+        rl.leftMargin = Ui.px(370);
+        rl.topMargin = Ui.px(600);   // the row is centred between the poster's foot (560) and the band (776)
         root.addView(row, rl);
 
         trailerBtn = new PanelButton(this, "Bande-annonce", 0, 80, 30, 10);
@@ -268,16 +269,16 @@ public class DetailActivity extends Activity {
         });
         trailerBtn.setOnKeyListener(seasonKeys);
         LinearLayout.LayoutParams tb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tb.rightMargin = Ui.px(40);
+        tb.rightMargin = Ui.px(26);
         row.addView(trailerBtn, tb);
 
         seasonsRv = new RecyclerView(this);
         seasonsRv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
         seasonsRv.setClipToPadding(false);
-        seasonsRv.setClipChildren(false);
+        seasonsRv.setClipChildren(true);   // scrolled, the seasons must not slide over the trailer button
         seasonsRv.setItemAnimator(null);
         seasonsRv.setFocusable(false);
-        seasonsRv.setPadding(Ui.px(6), Ui.px(14), Ui.px(6), Ui.px(14));
+        seasonsRv.setPadding(Ui.px(14), Ui.px(24), Ui.px(14), Ui.px(24));
         seasonsRv.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State s) {
                 out.set(0, 0, Ui.px(16), 0);
@@ -308,7 +309,7 @@ public class DetailActivity extends Activity {
         root.addView(epsRv, el);
     }
 
-    /** The seasons' row: Down goes to the episodes, Up stays, Left on the first / Right on the last stay put. */
+    /** The seasons' row: Down goes to the episodes, Up stays, and the ends of the row keep the focus. */
     private final View.OnKeyListener seasonKeys = new View.OnKeyListener() {
         @Override public boolean onKey(View v, int code, android.view.KeyEvent e) {
             if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) return true;
@@ -320,9 +321,25 @@ public class DetailActivity extends Activity {
                 }
                 return true;
             }
-            return false;
+            boolean left = code == android.view.KeyEvent.KEYCODE_DPAD_LEFT, right = code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
+            if (!left && !right) return false;
+            if (v == trailerBtn) return left;   // nothing left of the trailer
+            int at = seasonsRv.getChildAdapterPosition(v);
+            if (right && at == seasonNums.size() - 1) return true;
+            return left && at == 0 && trailerBtn.getVisibility() != View.VISIBLE;
         }
     };
+
+    private android.graphics.Bitmap fallback;
+    private boolean fallbackIsBackdrop;
+
+    /** What an episode without a picture shows: the series' own picture. */
+    private void setFallback(android.graphics.Bitmap b, boolean backdrop) {
+        if (b == null || (fallbackIsBackdrop && !backdrop)) return;
+        fallback = b;
+        fallbackIsBackdrop = backdrop;
+        if (epsRv != null && !cur.isEmpty()) epsRv.getAdapter().notifyItemRangeChanged(0, cur.size());
+    }
 
     private boolean backdropSet;
 
@@ -455,6 +472,7 @@ public class DetailActivity extends Activity {
                     if (series) {
                         backdropSet = true;
                         setSoft(b);
+                        setFallback(b, true);
                     } else {
                         backdropView.setImageBitmap(b);
                     }
@@ -648,13 +666,16 @@ public class DetailActivity extends Activity {
             h.card.set(episodeName(e), r < 0 ? "Vu" : r > 0 ? "Reprendre à " + Resume.time(r) : "");
             h.card.setPicture(null);
             h.card.wants = e.image;
-            if (!e.image.isEmpty()) {
+            if (e.image.isEmpty()) {
+                h.card.setPicture(fallback);   // no picture of its own: the series'
+            } else {
                 android.graphics.Bitmap have = Images.peek(e.image);
                 if (have != null) {
                     h.card.setPicture(have);
                 } else {
                     final EpisodeCard card = h.card;
                     final String url = e.image;
+                    h.card.setPicture(fallback);
                     Images.load(url, 480, 270, new Images.Got() {
                         @Override public void got(String u, android.graphics.Bitmap b) {
                             if (!isDestroyed() && url.equals(card.wants)) card.setPicture(b);

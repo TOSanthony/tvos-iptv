@@ -116,7 +116,7 @@ final class EpisodeCard extends View {
         // The title stays where it is, centred under the resting picture.
         boolean on = isFocused();
         tx.setColor(on ? 0xFFFFFFFF : 0xFFB0B0B4);
-        float base = ph + Ui.pf(30) + (-tx.ascent());
+        float base = ph + Ui.pf(16) + (-tx.ascent());
         if (on && wholeWidth > w - Ui.pf(4)) {   // too long: slides left while focused, waits, starts again
             c.save();
             c.clipRect(0, ph + Ui.pf(8), w, getHeight());
