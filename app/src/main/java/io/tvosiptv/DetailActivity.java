@@ -324,6 +324,7 @@ public class DetailActivity extends Activity {
             if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) return true;
             if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
                 if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                    flushEpisodes();
                     int first = ((LinearLayoutManager) epsRv.getLayoutManager()).findFirstCompletelyVisibleItemPosition();
                     RecyclerView.ViewHolder h = epsRv.findViewHolderForAdapterPosition(Math.max(0, first));
                     if (h != null) h.itemView.requestFocus();
@@ -368,13 +369,35 @@ public class DetailActivity extends Activity {
             super(c);
         }
 
+        private int first;   // the index of the button the row is heading to have at its left edge
+
+        /**
+         * The row moves by whole buttons and always to a place worked out from the button's index, never from where the
+         * row is while it is still sliding: pressing fast can't leave it a few pixels off.
+         */
         @Override public boolean requestChildRectangleOnScreen(View child, android.graphics.Rect rect, boolean immediate) {
             if (step <= 0) return super.requestChildRectangleOnScreen(child, rect, immediate);
-            int left = child.getLeft(), right = child.getRight();
-            int from = getPaddingLeft(), to = getWidth() - getPaddingRight();
-            int dx = 0;
-            if (right > to) dx = (int) Math.ceil((right - to) / (double) step) * step;
-            else if (left < from) dx = -(int) Math.ceil((from - left) / (double) step) * step;
+            int i = getChildAdapterPosition(child);
+            int count = getAdapter() == null ? 0 : getAdapter().getItemCount();
+            if (i < 0 || count == 0) return false;
+            int room = getWidth() - getPaddingLeft() - getPaddingRight();
+            int n = Math.max(1, (room + Ui.px(16)) / step);   // buttons that fit whole
+            int target = first;
+            if (i < target) target = i;
+            else if (i >= target + n) target = i - n + 1;
+            target = Math.max(0, Math.min(target, Math.max(0, count - n)));
+            if (target == first && child.getLeft() >= getPaddingLeft() - 1 && child.getRight() <= getWidth() - getPaddingRight() + 1) return false;
+            first = target;
+            View anchor = null;
+            for (int k = 0; k < getChildCount(); k++) {
+                View v = getChildAt(k);
+                if (getChildAdapterPosition(v) == target) anchor = v;
+            }
+            if (anchor == null) {
+                scrollToPosition(target);
+                return true;
+            }
+            int dx = anchor.getLeft() - getPaddingLeft();
             if (dx == 0) return false;
             if (immediate) scrollBy(dx, 0);
             else smoothScrollBy(dx, 0);
@@ -557,6 +580,7 @@ public class DetailActivity extends Activity {
         season = start.season;
         seasonsRv.getAdapter().notifyDataSetChanged();
         showSeason(season);
+        flushEpisodes();
         final int at = cur.indexOf(start);
         epsRv.scrollToPosition(Math.max(0, at));
         epsRv.postDelayed(new Runnable() {
@@ -577,10 +601,24 @@ public class DetailActivity extends Activity {
 
     private void showSeason(int s) {
         season = s;
-        cur = new ArrayList<Episode>();
-        for (Episode e : all) if (e.season == s) cur.add(e);
-        epsRv.getAdapter().notifyDataSetChanged();
         markSeasons();
+        // The episodes follow a moment later, so the season row slides without the cards being redone at every step.
+        epsRv.removeCallbacks(refreshEpisodes);
+        epsRv.postDelayed(refreshEpisodes, 140);
+    }
+
+    private final Runnable refreshEpisodes = new Runnable() {
+        @Override public void run() {
+            cur = new ArrayList<Episode>();
+            for (Episode e : all) if (e.season == season) cur.add(e);
+            epsRv.getAdapter().notifyDataSetChanged();
+        }
+    };
+
+    /** Shows the episodes of the season now, without waiting. */
+    private void flushEpisodes() {
+        epsRv.removeCallbacks(refreshEpisodes);
+        refreshEpisodes.run();
     }
 
     /** On the trailer button no season looks chosen; anywhere else the one shown is white. */
