@@ -187,7 +187,7 @@ public class DetailActivity extends Activity {
         LinearLayout.LayoutParams b3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         b3.topMargin = Ui.px(34);
         buttons.addView(trailerBtn, b3);
-        favBtn = new PanelButton(this, Favorites.has(ch) ? "\u2212 Favoris" : "+ Favoris");
+        favBtn = new PanelButton(this, Favorites.has(ch) ? "Retirer des favoris" : "Ajouter aux favoris", 360, 66, 32, 14);   // a little smaller text than the others: the words must fit the 360
         favBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 toggleFavorite();
@@ -645,7 +645,7 @@ public class DetailActivity extends Activity {
     private void syncFavorite() {
         if (favBtn == null) return;
         boolean f = Favorites.has(ch);
-        favBtn.setLabel(series ? (f ? "Retirer des favoris" : "Ajouter aux favoris") : (f ? "\u2212 Favoris" : "+ Favoris"));
+        favBtn.setLabel(f ? "Retirer des favoris" : "Ajouter aux favoris");
     }
 
     private void showNotice(String text) {
