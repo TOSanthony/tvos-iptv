@@ -1,5 +1,6 @@
 package io.tvosiptv;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
@@ -14,35 +15,39 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.View;
 
-/** An episode in the band at the foot of a series' page: its picture (16:9), and under it "E3 · Title". */
+/**
+ * An episode in the band at the foot of a series' page, from tvOS's template: 300 x 180 at rest, 352 x 211 with the focus,
+ * a 30 radius both times, and its title centred under it ("S01E01 - Title", sliding when it is too long).
+ */
 final class EpisodeCard extends View {
-    static final int W = 330, PIC_H = 186, H = 236;
+    static final int W = 300, PIC_H = 180, H = 230;
+    /** What the picture gains with the focus, in design px: 26 each side (352), 20 up and 11 down (211). */
+    private static final float GROW_X = 26f, GROW_UP = 20f, GROW_DOWN = 11f;
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pic = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint tx = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
     private final TextPaint chipTx = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
     private final RectF box = new RectF();
     private final RectF chip = new RectF();
     private final Matrix m = new Matrix();
+    private BitmapShader shader;
     private Bitmap bmp;
     private String title = "", badge = "";
-    /** The address of the picture this card is waiting for (a recycled card ignores a late answer). */
-    String wants = "";
     private CharSequence shown = "";
     private float wholeWidth;
     private long scrollFrom;
+    private float grow;   // 0 at rest, 1 focused
+    private ValueAnimator anim;
+    /** The address of the picture this card is waiting for (a recycled card ignores a late answer). */
+    String wants = "";
 
     EpisodeCard(Context c) {
         super(c);
-        fill.setColor(0xFF48484A);
-        ring.setStyle(Paint.Style.STROKE);
-        ring.setStrokeWidth(Ui.pf(5));
-        ring.setColor(0xFFFFFFFF);
+        fill.setColor(0xFF3A3A3C);
         tx.setTextSize(Ui.pf(28));
         tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        chipTx.setTextSize(Ui.pf(22));
+        chipTx.setTextSize(Ui.pf(20));
         chipTx.setColor(0xFFFFFFFF);
         chipTx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         setFocusable(true);
@@ -61,18 +66,8 @@ final class EpisodeCard extends View {
 
     void setPicture(Bitmap b) {
         bmp = b;
-        if (b == null) {
-            pic.setShader(null);
-        } else {
-            BitmapShader sh = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            pic.setShader(sh);
-            // Centre-crop into the 16:9 box.
-            float bw = Ui.px(W), bh = Ui.px(PIC_H);
-            float k = Math.max(bw / b.getWidth(), bh / b.getHeight());
-            m.setScale(k, k);
-            m.postTranslate((bw - b.getWidth() * k) / 2f, (bh - b.getHeight() * k) / 2f);
-            sh.setLocalMatrix(m);
-        }
+        shader = b == null ? null : new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        pic.setShader(shader);
         invalidate();
     }
 
@@ -82,34 +77,55 @@ final class EpisodeCard extends View {
 
     @Override protected void onFocusChanged(boolean gained, int direction, Rect previous) {
         super.onFocusChanged(gained, direction, previous);
-        animate().scaleX(gained ? 1.08f : 1f).scaleY(gained ? 1.08f : 1f).setDuration(120).start();
+        if (anim != null) anim.cancel();
+        anim = ValueAnimator.ofFloat(grow, gained ? 1f : 0f);
+        anim.setDuration(130);
+        anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(ValueAnimator a) {
+                grow = (Float) a.getAnimatedValue();
+                invalidate();
+            }
+        });
+        anim.start();
         if (gained) scrollFrom = android.os.SystemClock.uptimeMillis();
         invalidate();
     }
 
     @Override protected void onDraw(Canvas c) {
-        float rad = Ui.pf(10);
-        box.set(0, 0, Ui.px(W), Ui.px(PIC_H));
-        c.drawRoundRect(box, rad, rad, bmp == null ? fill : pic);
+        float w = Ui.px(W), ph = Ui.px(PIC_H);
+        float rad = Ui.pf(30);
+        box.set(-GROW_X * Ui.k * grow, -GROW_UP * Ui.k * grow, w + GROW_X * Ui.k * grow, ph + GROW_DOWN * Ui.k * grow);
+        if (shader != null) {   // centre-crop into the picture's rectangle, whatever size it has now
+            float bw = box.width(), bh = box.height();
+            float k = Math.max(bw / bmp.getWidth(), bh / bmp.getHeight());
+            m.setScale(k, k);
+            m.postTranslate(box.left + (bw - bmp.getWidth() * k) / 2f, box.top + (bh - bmp.getHeight() * k) / 2f);
+            shader.setLocalMatrix(m);
+            c.drawRoundRect(box, rad, rad, pic);
+        } else {
+            c.drawRoundRect(box, rad, rad, fill);
+        }
         if (!badge.isEmpty()) {
-            float pad = Ui.pf(12), w = chipTx.measureText(badge) + 2 * pad, h = Ui.pf(38);
-            chip.set(Ui.pf(14), box.bottom - Ui.pf(14) - h, Ui.pf(14) + w, box.bottom - Ui.pf(14));
+            float pad = Ui.pf(12), cw = chipTx.measureText(badge) + 2 * pad, h = Ui.pf(36);
+            chip.set(box.left + Ui.pf(18), box.bottom - Ui.pf(18) - h, box.left + Ui.pf(18) + cw, box.bottom - Ui.pf(18));
             fill.setColor(0xCC000000);
             c.drawRoundRect(chip, h / 2f, h / 2f, fill);
-            fill.setColor(0xFF48484A);
+            fill.setColor(0xFF3A3A3C);
             c.drawText(badge, chip.left + pad, chip.centerY() - (chipTx.descent() + chipTx.ascent()) / 2f, chipTx);
         }
-        if (isFocused()) c.drawRoundRect(box, rad, rad, ring);
-        tx.setColor(isFocused() ? 0xFFFFFFFF : 0xFFB8B8BC);
-        float base = box.bottom + Ui.pf(38);
-        if (isFocused() && wholeWidth > Ui.px(W) - Ui.pf(4)) {   // too long: slides left while focused, waits, starts again
+        // The title stays where it is, centred under the resting picture.
+        boolean on = isFocused();
+        tx.setColor(on ? 0xFFFFFFFF : 0xFFB0B0B4);
+        float base = ph + Ui.pf(30) + (-tx.ascent());
+        if (on && wholeWidth > w - Ui.pf(4)) {   // too long: slides left while focused, waits, starts again
             c.save();
-            c.clipRect(0, box.bottom, Ui.px(W), getHeight());
-            c.drawText(title, 0, title.length(), -slide(Ui.px(W)), base, tx);
+            c.clipRect(0, ph + Ui.pf(8), w, getHeight());
+            c.drawText(title, 0, title.length(), -slide(w), base, tx);
             c.restore();
             postInvalidateOnAnimation();
         } else {
-            c.drawText(shown, 0, shown.length(), 0, base, tx);
+            float tw = tx.measureText(shown, 0, shown.length());
+            c.drawText(shown, 0, shown.length(), (w - tw) / 2f, base, tx);
         }
     }
 

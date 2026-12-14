@@ -288,22 +288,22 @@ public class DetailActivity extends Activity {
 
         // The band at the foot: the episodes of the season shown.
         View band = new View(this);
-        band.setBackgroundColor(0x99000000);
-        root.addView(band, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(290), Gravity.BOTTOM));
+        band.setBackgroundColor(0x73000000);
+        root.addView(band, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(304), Gravity.BOTTOM));
         epsRv = new RecyclerView(this);
         epsRv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
         epsRv.setClipToPadding(false);
         epsRv.setClipChildren(false);
         epsRv.setItemAnimator(null);
         epsRv.setFocusable(false);
-        epsRv.setPadding(Ui.px(80), Ui.px(20), Ui.px(80), Ui.px(20));
+        epsRv.setPadding(Ui.px(89), Ui.px(62), Ui.px(89), Ui.px(12));
         epsRv.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State s) {
-                out.set(0, 0, Ui.px(40), 0);
+                out.set(0, 0, Ui.px(60), 0);
             }
         });
         epsRv.setAdapter(new EpisodeAdapter());
-        FrameLayout.LayoutParams el = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(290), Gravity.BOTTOM);
+        FrameLayout.LayoutParams el = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(304), Gravity.BOTTOM);
         el.bottomMargin = Ui.px(0);
         root.addView(epsRv, el);
     }
