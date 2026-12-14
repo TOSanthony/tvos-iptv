@@ -211,6 +211,10 @@ public class DetailActivity extends Activity {
     /** A series' page, as tvOS's: its picture blurred behind, title, summary, poster, then trailer and seasons, episodes in a band. */
     private void buildSeriesScreen(FrameLayout root) {
         root.setBackgroundColor(0xFF000000);
+        // The page itself holds the focus until the episodes arrive, so no button takes it first (the focus then goes to the episode).
+        root.setFocusable(true);
+        root.setDefaultFocusHighlightEnabled(false);
+        root.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
         backdropView = new android.widget.ImageView(this);
         backdropView.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
         root.addView(backdropView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -546,6 +550,7 @@ public class DetailActivity extends Activity {
     private void loaded(Detail d, String err) {
         if (d == null) {
             setPlot("Impossible de lire les épisodes (" + err + ").");
+            if (series) focusButtons();
             return;
         }
         // What the server says now, else what the list already gave.
@@ -574,6 +579,7 @@ public class DetailActivity extends Activity {
         all.addAll(d.episodes);
         if (all.isEmpty()) {
             if (d.plot.isEmpty()) setPlot("Aucun épisode trouvé.");
+            focusButtons();
             return;
         }
         seasonNums.clear();
@@ -591,6 +597,11 @@ public class DetailActivity extends Activity {
                 else epsRv.requestFocus();
             }
         }, 200);
+    }
+
+    /** No episode to go to: the focus goes to the buttons. */
+    private void focusButtons() {
+        (trailerBtn.getVisibility() == View.VISIBLE ? trailerBtn : favBtn).requestFocus();
     }
 
     /** The one begun and not finished, else the first not seen, else the first. */
