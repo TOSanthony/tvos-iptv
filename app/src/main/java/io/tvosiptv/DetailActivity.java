@@ -317,6 +317,23 @@ public class DetailActivity extends Activity {
         root.addView(epsRv, el);
     }
 
+    /** Puts the focus on the first episode fully shown; the cards of a season just changed are not laid out yet, so it tries again a few times. */
+    private void focusEpisodes(final int tries) {
+        if (epsRv == null) return;
+        int first = ((LinearLayoutManager) epsRv.getLayoutManager()).findFirstCompletelyVisibleItemPosition();
+        RecyclerView.ViewHolder h = epsRv.findViewHolderForAdapterPosition(Math.max(0, first));
+        if (h != null) {
+            h.itemView.requestFocus();
+            return;
+        }
+        if (tries <= 0 || cur.isEmpty()) return;
+        epsRv.postDelayed(new Runnable() {
+            @Override public void run() {
+                focusEpisodes(tries - 1);
+            }
+        }, 40);
+    }
+
     /** The seasons' row: Down goes to the episodes, Up stays, and the ends of the row keep the focus. */
     private final View.OnKeyListener seasonKeys = new View.OnKeyListener() {
         @Override public boolean onKey(View v, int code, android.view.KeyEvent e) {
@@ -324,9 +341,7 @@ public class DetailActivity extends Activity {
             if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
                 if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
                     flushEpisodes();
-                    int first = ((LinearLayoutManager) epsRv.getLayoutManager()).findFirstCompletelyVisibleItemPosition();
-                    RecyclerView.ViewHolder h = epsRv.findViewHolderForAdapterPosition(Math.max(0, first));
-                    if (h != null) h.itemView.requestFocus();
+                    focusEpisodes(8);
                 }
                 return true;
             }
