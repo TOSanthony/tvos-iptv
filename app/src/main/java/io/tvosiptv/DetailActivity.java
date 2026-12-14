@@ -268,6 +268,12 @@ public class DetailActivity extends Activity {
             }
         });
         trailerBtn.setOnKeyListener(seasonKeys);
+        trailerBtn.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean has) {
+                trailerFocused = has;
+                markSeasons();
+            }
+        });
         LinearLayout.LayoutParams tb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tb.rightMargin = Ui.px(26);
         row.addView(trailerBtn, tb);
@@ -516,10 +522,17 @@ public class DetailActivity extends Activity {
         cur = new ArrayList<Episode>();
         for (Episode e : all) if (e.season == s) cur.add(e);
         epsRv.getAdapter().notifyDataSetChanged();
+        markSeasons();
+    }
+
+    /** On the trailer button no season looks chosen; anywhere else the one shown is white. */
+    private boolean trailerFocused;
+
+    private void markSeasons() {
         for (int i = 0; i < seasonsRv.getChildCount(); i++) {
             View v = seasonsRv.getChildAt(i);
             int p = seasonsRv.getChildAdapterPosition(v);
-            if (p >= 0 && p < seasonNums.size()) ((PanelButton) v).setOn(seasonNums.get(p) == s);
+            if (p >= 0 && p < seasonNums.size()) ((PanelButton) v).setOn(!trailerFocused && seasonNums.get(p) == season);
         }
     }
 
@@ -593,7 +606,7 @@ public class DetailActivity extends Activity {
         @Override public void onBindViewHolder(final VH h, int pos) {
             final int num = seasonNums.get(pos);
             h.btn.setLabel("Saison " + num);
-            h.btn.setOn(num == season);
+            h.btn.setOn(!trailerFocused && num == season);
             h.btn.onFocus = new Runnable() {
                 @Override public void run() {
                     if (num != season) showSeason(num);
