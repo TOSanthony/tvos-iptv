@@ -95,18 +95,18 @@ public class DetailActivity extends Activity {
         pd.setColor(0xCC101010);
         pd.setCornerRadius(Ui.pf(36));
         panel.setBackground(pd);
-        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(330), Gravity.BOTTOM);
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(440), Gravity.BOTTOM);   // tall enough for the four buttons
         pl.leftMargin = Ui.px(80);
         pl.rightMargin = Ui.px(80);
         pl.bottomMargin = Ui.px(60);
         root.addView(panel, pl);
 
-        // The poster, whole, in the 367 x 206 box.
+        // The poster, whole, in a 220 x 330 box, centred in the panel and between its edge (80) and the text (371).
         android.widget.ImageView pic = new android.widget.ImageView(this);
         pic.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-        FrameLayout.LayoutParams ppic = new FrameLayout.LayoutParams(Ui.px(175), Ui.px(206), Gravity.BOTTOM | Gravity.LEFT);
-        ppic.leftMargin = Ui.px(111);   // centred between the panel's edge (80) and the text (317)
-        ppic.bottomMargin = Ui.px(122);
+        FrameLayout.LayoutParams ppic = new FrameLayout.LayoutParams(Ui.px(220), Ui.px(330), Gravity.BOTTOM | Gravity.LEFT);
+        ppic.leftMargin = Math.round(Ui.pf(115.5f));
+        ppic.bottomMargin = Ui.px(115);
         root.addView(pic, ppic);
         if (ch.logo != null && ch.logo.startsWith("http")) {
             android.graphics.Bitmap have = Images.peek(ch.logo);
@@ -125,28 +125,28 @@ public class DetailActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setClipChildren(false);
-        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(Ui.px(1050), Ui.px(205), Gravity.BOTTOM | Gravity.LEFT);
-        cp.leftMargin = Ui.px(317);
-        cp.bottomMargin = Ui.px(122);
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(Ui.px(860), Ui.px(330), Gravity.BOTTOM | Gravity.LEFT);
+        cp.leftMargin = Ui.px(371);
+        cp.bottomMargin = Ui.px(115);
         root.addView(col, cp);
 
         TextView title = new TextView(this);
         title.setText(ch.name);
         title.setTextColor(0xFFFFFFFF);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(32));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(38));
         title.setTypeface(Ui.bold);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         col.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        moviePlot = new ScrollText(this, 25, 0xFFB8B8BC, 5);
-        LinearLayout.LayoutParams pv = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(100));
+        moviePlot = new ScrollText(this, 29, 0xFFB8B8BC, 1);   // six lines; a longer summary slides by itself
+        LinearLayout.LayoutParams pv = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(216));
         pv.topMargin = Ui.px(6);
         col.addView(moviePlot, pv);
 
         metaView = new TextView(this);
         metaView.setTextColor(0xFFFFFFFF);
-        metaView.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(24));
+        metaView.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(26));
         metaView.setTypeface(Ui.medium);
         metaView.setMaxLines(2);
         metaView.setEllipsize(TextUtils.TruncateAt.END);
