@@ -35,9 +35,7 @@ public class DetailActivity extends Activity {
     private PanelButton again;
     private PanelButton trailerBtn;
     private String trailer = "";
-    private ClipScroll seasonsScroll;
-    private LinearLayout seasonsBox;
-    private final List<PanelButton> seasonBtns = new ArrayList<PanelButton>();
+    private ClipRecycler seasonsRv;
     private RecyclerView epsRv;
     private final List<Episode> all = new ArrayList<Episode>();
     private final List<Integer> seasonNums = new ArrayList<Integer>();
@@ -280,22 +278,22 @@ public class DetailActivity extends Activity {
         tb.rightMargin = Ui.px(26);
         row.addView(trailerBtn, tb);
 
-        // The seasons scroll in a box that clips at its own edges: nothing slides over the trailer button.
-        seasonsScroll = new ClipScroll(this);
-        seasonsScroll.setHorizontalScrollBarEnabled(false);
-        seasonsScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        seasonsScroll.setFocusable(false);
-        seasonsScroll.setClipToPadding(false);
-        seasonsScroll.setClipChildren(false);
-        seasonsScroll.setSoundEffectsEnabled(false);
-        seasonsBox = new LinearLayout(this);
-        seasonsBox.setOrientation(LinearLayout.HORIZONTAL);
-        seasonsBox.setGravity(Gravity.CENTER_VERTICAL);
-        seasonsBox.setClipChildren(false);   // the focus zoom and the shadow spill out of the buttons' own cells
-        seasonsBox.setClipToPadding(false);
-        seasonsBox.setPadding(Ui.px(14), Ui.px(28), Ui.px(14), Ui.px(28));   // room for the zoom and the shadow
-        seasonsScroll.addView(seasonsBox, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        row.addView(seasonsScroll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        // The seasons: a row that scrolls like the episodes' (same layout manager), clipped at its left edge so nothing slides over the trailer button.
+        seasonsRv = new ClipRecycler(this);
+        seasonsRv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+        seasonsRv.setClipToPadding(false);
+        seasonsRv.setClipChildren(false);
+        seasonsRv.setItemAnimator(null);
+        seasonsRv.setFocusable(false);
+        seasonsRv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        seasonsRv.setPadding(Ui.px(20), Ui.px(28), Ui.px(20), Ui.px(28));   // room for the zoom and the shadow
+        seasonsRv.addItemDecoration(new RecyclerView.ItemDecoration() {
+            @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State st) {
+                out.set(0, 0, Ui.px(16), 0);
+            }
+        });
+        seasonsRv.setAdapter(new SeasonAdapter());
+        row.addView(seasonsRv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
         // The band at the foot: the episodes of the season shown.
         View band = new View(this);
@@ -335,16 +333,13 @@ public class DetailActivity extends Activity {
             if (!left && !right) return false;
             boolean down = e.getAction() == android.view.KeyEvent.ACTION_DOWN;
             if (v == trailerBtn) {
-                if (right && down && !seasonBtns.isEmpty()) {
-                    int si = Math.max(0, seasonNums.indexOf(season));
-                    seasonBtns.get(si).requestFocus();
-                }
+                if (right && down && !seasonNums.isEmpty()) focusSeason(Math.max(0, seasonNums.indexOf(season)));
                 return true;   // nothing left of the trailer
             }
-            int at = seasonBtns.indexOf(v);
+            int at = seasonsRv.getChildAdapterPosition(v);
             if (right && at == seasonNums.size() - 1) return true;
             if (left && at == 0) {
-                // The scroll row would take this key and slide itself: the trailer button gets the focus directly.
+                // The trailer button gets the focus directly.
                 if (down && trailerBtn.getVisibility() == View.VISIBLE) trailerBtn.requestFocus();
                 return true;
             }
@@ -363,25 +358,34 @@ public class DetailActivity extends Activity {
         if (epsRv != null && !cur.isEmpty()) epsRv.getAdapter().notifyItemRangeChanged(0, cur.size());
     }
 
-    /** A scroll row that hides what has slid past its left edge, but lets the focus zoom and the shadow spill up, down and right. */
-    private static final class ClipScroll extends android.widget.HorizontalScrollView {
-        ClipScroll(Context c) {
+    /** A row that hides what has slid past its left edge, but lets the focus zoom and the shadow spill up, down and right. */
+    private static final class ClipRecycler extends RecyclerView {
+        ClipRecycler(Context c) {
             super(c);
-        }
-
-        /** Scrolling to a button leaves room for its zoom and shadow on both sides, so the left edge never cuts it. */
-        @Override protected int computeScrollDeltaToGetChildRectOnScreen(android.graphics.Rect rect) {
-            rect.left -= Ui.px(16);
-            rect.right += Ui.px(16);
-            return super.computeScrollDeltaToGetChildRectOnScreen(rect);
         }
 
         @Override protected void dispatchDraw(android.graphics.Canvas c) {
             c.save();
-            c.clipRect(getScrollX(), -Ui.px(60), getScrollX() + getWidth() + Ui.px(40), getHeight() + Ui.px(60));
+            c.clipRect(0, -Ui.px(60), getWidth() + Ui.px(40), getHeight() + Ui.px(60));
             super.dispatchDraw(c);
             c.restore();
         }
+    }
+
+    /** Puts the focus on a season's button, scrolling to it first when it is out of the row. */
+    private void focusSeason(final int idx) {
+        RecyclerView.ViewHolder h = seasonsRv.findViewHolderForAdapterPosition(idx);
+        if (h != null) {
+            h.itemView.requestFocus();
+            return;
+        }
+        seasonsRv.scrollToPosition(idx);
+        seasonsRv.post(new Runnable() {
+            @Override public void run() {
+                RecyclerView.ViewHolder g = seasonsRv.findViewHolderForAdapterPosition(idx);
+                if (g != null) g.itemView.requestFocus();
+            }
+        });
     }
 
     private boolean backdropSet;
@@ -534,7 +538,7 @@ public class DetailActivity extends Activity {
         for (Episode e : all) if (!seasonNums.contains(e.season)) seasonNums.add(e.season);
         Episode start = startEpisode();
         season = start.season;
-        buildSeasonButtons();
+        seasonsRv.getAdapter().notifyDataSetChanged();
         showSeason(season);
         final int at = cur.indexOf(start);
         epsRv.scrollToPosition(Math.max(0, at));
@@ -566,34 +570,49 @@ public class DetailActivity extends Activity {
     private boolean trailerFocused;
 
     private void markSeasons() {
-        for (int i = 0; i < seasonBtns.size(); i++) seasonBtns.get(i).setOn(!trailerFocused && seasonNums.get(i) == season);
+        for (int i = 0; i < seasonsRv.getChildCount(); i++) {
+            View v = seasonsRv.getChildAt(i);
+            int p = seasonsRv.getChildAdapterPosition(v);
+            if (p >= 0 && p < seasonNums.size()) ((PanelButton) v).setOn(!trailerFocused && seasonNums.get(p) == season);
+        }
     }
 
-    private void buildSeasonButtons() {
-        seasonsBox.removeAllViews();
-        seasonBtns.clear();
-        for (int i = 0; i < seasonNums.size(); i++) {
-            final int num = seasonNums.get(i);
-            PanelButton p = new PanelButton(this, "Saison " + num, 148, 80, 30, 10);
+    private final class SeasonAdapter extends RecyclerView.Adapter<SeasonAdapter.VH> {
+        final class VH extends RecyclerView.ViewHolder {
+            final PanelButton btn;
+
+            VH(PanelButton p) {
+                super(p);
+                btn = p;
+            }
+        }
+
+        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
+            PanelButton p = new PanelButton(parent.getContext(), "", 148, 80, 30, 10);
+            p.setLayoutParams(new RecyclerView.LayoutParams(Ui.px(148), Ui.px(80)));
             p.setOnKeyListener(seasonKeys);
-            final boolean first = i == 0;
-            p.onFocus = new Runnable() {
+            return new VH(p);
+        }
+
+        @Override public void onBindViewHolder(final VH h, int pos) {
+            final int num = seasonNums.get(pos);
+            h.btn.setLabel("Saison " + num);
+            h.btn.setOn(!trailerFocused && num == season);
+            h.btn.onFocus = new Runnable() {
                 @Override public void run() {
-                    if (first) seasonsScroll.smoothScrollTo(0, 0);   // the first season sits at the row's start, nothing cut
                     if (num != season) showSeason(num);
                 }
             };
-            p.setOnClickListener(new View.OnClickListener() {
+            h.btn.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     if (num != season) showSeason(num);
                 }
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.px(148), Ui.px(80));
-            lp.rightMargin = Ui.px(16);
-            seasonsBox.addView(p, lp);
-            seasonBtns.add(p);
         }
-        markSeasons();
+
+        @Override public int getItemCount() {
+            return seasonNums.size();
+        }
     }
 
     @Override protected void onStart() {
@@ -683,7 +702,7 @@ public class DetailActivity extends Activity {
                     if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) {
                         if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
                             int si = seasonNums.indexOf(season);
-                            if (si >= 0 && si < seasonBtns.size()) seasonBtns.get(si).requestFocus();
+                            if (si >= 0) focusSeason(si);
                         }
                         return true;
                     }
