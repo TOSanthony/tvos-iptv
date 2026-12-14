@@ -447,7 +447,7 @@ public class DetailActivity extends Activity {
 
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
             super.onSizeChanged(w, h, ow, oh);
-            if (itemW <= 0 || whole <= 0 || w <= 0) return;
+            if (itemW <= 0 || w <= 0) return;   // whole == 0: as many as fit (the seasons)
             int n = whole > 0 ? whole : Math.max(1, (w - 2 * Ui.px(45) + gap) / (itemW + gap));   // as many whole buttons as fit with at least 45 on each side
             int room = n * itemW + (n - 1) * gap;
             int left = Math.max(0, (w - room) / 2);
