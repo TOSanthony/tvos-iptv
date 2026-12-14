@@ -37,7 +37,9 @@ public class DetailActivity extends Activity {
     private PanelButton favBtn;
     private FrameLayout rootView;
     private String trailer = "";
-    private ClipRecycler seasonsRv;
+    private PanelButton seasonBtn;
+    private FrameLayout popup;
+    private RecyclerView popList;
     private RecyclerView epsRv;
     private final List<Episode> all = new ArrayList<Episode>();
     private final List<Integer> seasonNums = new ArrayList<Integer>();
@@ -280,65 +282,31 @@ public class DetailActivity extends Activity {
             }
         });
         trailerBtn.setOnKeyListener(seasonKeys);
-        trailerBtn.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean has) {
-                trailerFocused = has;
-                markSeasons();
-            }
-        });
         LinearLayout.LayoutParams tb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tb.rightMargin = Ui.px(16);
         row.addView(trailerBtn, tb);
 
-        // Favoris: just a + (a - when the title is one already). Without a trailer it takes the trailer's place and the seasons move left.
-        favBtn = new PanelButton(this, Favorites.has(ch) ? "\u2212" : "+", 80, 80, 44, 10).growBy(12.3f, 6.2f);
+        // Favoris, in words. Without a trailer it takes the trailer's place and the Saison button follows.
+        favBtn = new PanelButton(this, Favorites.has(ch) ? "Retirer des favoris" : "Ajouter aux favoris", 360, 80, 30, 10).growBy(12.3f, 6.2f);
         favBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 toggleFavorite();
             }
         });
         favBtn.setOnKeyListener(seasonKeys);
-        favBtn.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean has) {
-                trailerFocused = has;
-                markSeasons();
-            }
-        });
         LinearLayout.LayoutParams fb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        fb.rightMargin = Ui.px(16);   // the grid of seasons starts 16 after it
+        fb.rightMargin = Ui.px(16);
         row.addView(favBtn, fb);
 
-        // The seasons: a row that scrolls like the episodes' (same layout manager), clipped at its left edge so nothing slides over the trailer button.
-        seasonsRv = new ClipRecycler(this);
-        seasonsRv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false) {
-            /**
-             * When a button takes the focus, RecyclerView asks to show its rectangle widened by the gap after it (and the
-             * zoom): the row slid 16 px too far towards the right. The row is asked about the button alone.
-             */
-            @Override public boolean requestChildRectangleOnScreen(RecyclerView parent, View child, Rect rect, boolean immediate, boolean focusedChildVisible) {
-                rect.set(0, 0, child.getWidth(), child.getHeight());
-                return super.requestChildRectangleOnScreen(parent, child, rect, immediate, focusedChildVisible);
+        // The season: a button that says which one is shown; OK opens the list to choose another.
+        seasonBtn = new PanelButton(this, "Saison", 200, 80, 30, 10).growBy(12.3f, 6.2f);
+        seasonBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                openSeasons();
             }
         });
-        seasonsRv.setClipToPadding(false);
-        seasonsRv.setClipChildren(false);
-        seasonsRv.setItemAnimator(null);
-        seasonsRv.setFocusable(false);
-        seasonsRv.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        seasonsRv.setPadding(Ui.px(45), Ui.px(28), Ui.px(45), Ui.px(28));   // the real padding comes from the width (ClipRecycler.onSizeChanged)   // 45 on each side: with 7 buttons shown whole, 29 px of the next one show at each edge, as the episodes'
-        seasonsRv.addItemDecoration(new RecyclerView.ItemDecoration() {
-            @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State st) {
-                // No gap after the last button: the row ends flush with its padding, as the mockup.
-                RecyclerView.Adapter a = p.getAdapter();
-                boolean last = a != null && p.getChildAdapterPosition(v) == a.getItemCount() - 1;
-                // The first button starts at the padding, like the others after they slide: the same margin at both ends.
-                out.set(0, 0, last ? 0 : Ui.px(16), 0);
-            }
-        });
-        seasonsRv.itemW = Ui.px(148);
-        seasonsRv.gap = Ui.px(16);
-        seasonsRv.setAdapter(new SeasonAdapter());
-        row.addView(seasonsRv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        seasonBtn.setOnKeyListener(seasonKeys);
+        row.addView(seasonBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // The band at the foot: the episodes of the season shown.
         View band = new View(this);
@@ -372,6 +340,7 @@ public class DetailActivity extends Activity {
         FrameLayout.LayoutParams el = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(304), Gravity.BOTTOM);
         el.bottomMargin = Ui.px(0);
         root.addView(epsRv, el);
+        buildSeasonPopup(root);
     }
 
     /** Puts the focus on the first episode fully shown; the cards of a season just changed are not laid out yet, so it tries again a few times. */
@@ -391,7 +360,7 @@ public class DetailActivity extends Activity {
         }, 40);
     }
 
-    /** The seasons' row: Down goes to the episodes, Up stays, and the ends of the row keep the focus. */
+    /** The row of buttons (trailer, Favoris, Saison): Down goes to the episodes, Up stays, and the ends of the row keep the focus. */
     private final View.OnKeyListener seasonKeys = new View.OnKeyListener() {
         @Override public boolean onKey(View v, int code, android.view.KeyEvent e) {
             if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) return true;
@@ -405,23 +374,16 @@ public class DetailActivity extends Activity {
             boolean left = code == android.view.KeyEvent.KEYCODE_DPAD_LEFT, right = code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
             if (!left && !right) return false;
             boolean down = e.getAction() == android.view.KeyEvent.ACTION_DOWN;
+            if (!down) return true;
             if (v == trailerBtn) {
-                if (right && down) favBtn.requestFocus();
-                return true;   // nothing left of the trailer
+                if (right) favBtn.requestFocus();
+            } else if (v == favBtn) {
+                if (right) seasonBtn.requestFocus();
+                else if (trailerBtn.getVisibility() == View.VISIBLE) trailerBtn.requestFocus();
+            } else if (v == seasonBtn) {
+                if (left) favBtn.requestFocus();
             }
-            if (v == favBtn) {
-                if (right && down && !seasonNums.isEmpty()) focusSeason(Math.max(0, seasonNums.indexOf(season)));
-                if (left && down && trailerBtn.getVisibility() == View.VISIBLE) trailerBtn.requestFocus();
-                return true;
-            }
-            int at = seasonsRv.getChildAdapterPosition(v);
-            if (right && at == seasonNums.size() - 1) return true;
-            if (left && at == 0) {
-                // The Favoris button gets the focus directly.
-                if (down) favBtn.requestFocus();
-                return true;
-            }
-            return false;
+            return true;
         }
     };
 
@@ -467,21 +429,6 @@ public class DetailActivity extends Activity {
         }
     }
 
-    /** Puts the focus on a season's button, scrolling to it first when it is out of the row. */
-    private void focusSeason(final int idx) {
-        RecyclerView.ViewHolder h = seasonsRv.findViewHolderForAdapterPosition(idx);
-        if (h != null) {
-            h.itemView.requestFocus();
-            return;
-        }
-        seasonsRv.scrollToPosition(idx);
-        seasonsRv.post(new Runnable() {
-            @Override public void run() {
-                RecyclerView.ViewHolder g = seasonsRv.findViewHolderForAdapterPosition(idx);
-                if (g != null) g.itemView.requestFocus();
-            }
-        });
-    }
 
     private boolean backdropSet;
 
@@ -633,8 +580,7 @@ public class DetailActivity extends Activity {
         for (Episode e : all) if (!seasonNums.contains(e.season)) seasonNums.add(e.season);
         Episode start = startEpisode();
         season = start.season;
-        seasonsRv.getAdapter().notifyDataSetChanged();
-        showSeason(season);
+        syncSeasonButton();
         flushEpisodes();
         final int at = cur.indexOf(start);
         epsRv.scrollToPosition(Math.max(0, at));
@@ -654,12 +600,17 @@ public class DetailActivity extends Activity {
         return all.get(0);
     }
 
-    private void showSeason(int s) {
+    private void syncSeasonButton() {
+        if (seasonBtn != null && season >= 0) seasonBtn.setLabel("Saison " + season);
+    }
+
+    /** A season chosen in the list: its episodes show at once, from the first. */
+    private void chooseSeason(int s) {
+        if (s == season) return;
         season = s;
-        markSeasons();
-        // The episodes follow a moment later, so the season row slides without the cards being redone at every step.
-        epsRv.removeCallbacks(refreshEpisodes);
-        epsRv.postDelayed(refreshEpisodes, 140);
+        syncSeasonButton();
+        flushEpisodes();
+        epsRv.scrollToPosition(0);
     }
 
     private final Runnable refreshEpisodes = new Runnable() {
@@ -694,7 +645,7 @@ public class DetailActivity extends Activity {
     private void syncFavorite() {
         if (favBtn == null) return;
         boolean f = Favorites.has(ch);
-        favBtn.setLabel(series ? (f ? "\u2212" : "+") : (f ? "\u2212 Favoris" : "+ Favoris"));
+        favBtn.setLabel(series ? (f ? "Retirer des favoris" : "Ajouter aux favoris") : (f ? "\u2212 Favoris" : "+ Favoris"));
     }
 
     private void showNotice(String text) {
@@ -723,47 +674,171 @@ public class DetailActivity extends Activity {
         notice.postDelayed(hideNotice, 2000);
     }
 
-    private boolean trailerFocused;
+    /** The list of seasons: a glass panel on the right, over the page. */
+    private void buildSeasonPopup(FrameLayout root) {
+        popup = new FrameLayout(this);
+        popup.setVisibility(View.GONE);
+        popup.setBackgroundColor(0x99000000);
+        popup.setClickable(true);
+        FrameLayout panel = new FrameLayout(this);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xEA2A2A2C);
+        bg.setCornerRadius(Ui.pf(40));
+        panel.setBackground(bg);
+        TextView head = new TextView(this);
+        head.setText("Saison");
+        head.setTextColor(0x73FFFFFF);
+        head.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(56));
+        head.setTypeface(Ui.bold);
+        head.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams hl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        hl.topMargin = Ui.px(28);
+        panel.addView(head, hl);
+        popList = new RecyclerView(this);
+        popList.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false) {
+            /** Asked about the button alone, not widened by the gap below it (as the rows'). */
+            @Override public boolean requestChildRectangleOnScreen(RecyclerView parent, View child, Rect rect, boolean immediate, boolean focusedChildVisible) {
+                rect.set(0, 0, child.getWidth(), child.getHeight());
+                return super.requestChildRectangleOnScreen(parent, child, rect, immediate, focusedChildVisible);
+            }
+        });
+        popList.setItemAnimator(null);
+        popList.setFocusable(false);
+        popList.setClipToPadding(false);
+        popList.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        popList.setPadding(Ui.px(40), Ui.px(33), Ui.px(40), Ui.px(33));
+        popList.addItemDecoration(new RecyclerView.ItemDecoration() {
+            @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State st) {
+                out.set(0, 0, 0, Ui.px(14));
+            }
+        });
+        popList.setAdapter(new PopAdapter());
+        FrameLayout.LayoutParams ll = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(800));
+        ll.topMargin = Ui.px(120);
+        panel.addView(popList, ll);
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(Ui.px(460), Ui.px(960));
+        pl.leftMargin = Ui.px(1380);
+        pl.topMargin = Ui.px(60);
+        popup.addView(panel, pl);
+        root.addView(popup, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
 
-    private void markSeasons() {
-        for (int i = 0; i < seasonsRv.getChildCount(); i++) {
-            View v = seasonsRv.getChildAt(i);
-            int p = seasonsRv.getChildAdapterPosition(v);
-            if (p >= 0 && p < seasonNums.size()) ((PanelButton) v).setOn(!trailerFocused && seasonNums.get(p) == season);
+    private boolean popupOpen() {
+        return popup != null && popup.getVisibility() == View.VISIBLE;
+    }
+
+    private void openSeasons() {
+        if (popup == null || seasonNums.isEmpty()) return;
+        popList.getAdapter().notifyDataSetChanged();
+        popup.setVisibility(View.VISIBLE);
+        int idx = Math.max(0, seasonNums.indexOf(season));
+        ((LinearLayoutManager) popList.getLayoutManager()).scrollToPositionWithOffset(idx, Ui.px(300));
+        focusChoice(idx, 8);
+    }
+
+    private void focusChoice(final int idx, final int tries) {
+        RecyclerView.ViewHolder h = popList.findViewHolderForAdapterPosition(idx);
+        if (h != null) {
+            h.itemView.requestFocus();
+            return;
+        }
+        if (tries <= 0) return;
+        popList.postDelayed(new Runnable() {
+            @Override public void run() {
+                focusChoice(idx, tries - 1);
+            }
+        }, 40);
+    }
+
+    private void closeSeasons() {
+        if (!popupOpen()) return;
+        popup.setVisibility(View.GONE);
+        seasonBtn.requestFocus();
+    }
+
+    /** One line of the list: soft at rest, white and a little bigger with the focus. */
+    private static final class ChoiceItem extends View {
+        private final android.graphics.Paint bg = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint tx = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF r = new android.graphics.RectF();
+        private final android.graphics.RectF shadow = new android.graphics.RectF();
+        private String label = "";
+
+        ChoiceItem(Context c) {
+            super(c);
+            tx.setTextSize(Ui.pf(38));
+            tx.setTypeface(Ui.medium);
+            setFocusable(true);
+            setClickable(true);
+            setSoundEffectsEnabled(false);
+        }
+
+        void set(String s) {
+            label = s;
+            invalidate();
+        }
+
+        @Override protected void onFocusChanged(boolean gained, int direction, Rect previous) {
+            super.onFocusChanged(gained, direction, previous);
+            if (getWidth() > 0 && getHeight() > 0) {
+                float sx = (getWidth() + Ui.pf(36)) / getWidth(), sy = (getHeight() + Ui.pf(6)) / getHeight();
+                animate().scaleX(gained ? sx : 1f).scaleY(gained ? sy : 1f).setDuration(120).start();
+            }
+            invalidate();
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            r.set(0, 0, getWidth(), getHeight());
+            boolean f = isFocused();
+            if (f) {
+                for (int i = 4; i >= 1; i--) {
+                    bg.setColor(0x22000000);
+                    float g = Ui.pf(i * 3f);
+                    shadow.set(-g, -g + Ui.pf(7), r.width() + g, r.height() + g + Ui.pf(7));
+                    c.drawRoundRect(shadow, Ui.pf(10) + g, Ui.pf(10) + g, bg);
+                }
+            }
+            bg.setColor(f ? 0xFFFFFFFF : 0x22FFFFFF);
+            c.drawRoundRect(r, Ui.pf(10), Ui.pf(10), bg);
+            tx.setColor(f ? 0xFF000000 : 0xFFFFFFFF);
+            c.drawText(label, Ui.pf(30), getHeight() / 2f - (tx.descent() + tx.ascent()) / 2f, tx);
         }
     }
 
-    private final class SeasonAdapter extends RecyclerView.Adapter<SeasonAdapter.VH> {
+    private final class PopAdapter extends RecyclerView.Adapter<PopAdapter.VH> {
         final class VH extends RecyclerView.ViewHolder {
-            final PanelButton btn;
+            final ChoiceItem item;
 
-            VH(PanelButton p) {
-                super(p);
-                btn = p;
+            VH(ChoiceItem i) {
+                super(i);
+                item = i;
             }
         }
 
         @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
-            PanelButton p = new PanelButton(parent.getContext(), "", 148, 80, 30, 10).growBy(12.3f, 6.2f);
-            p.setLayoutParams(new RecyclerView.LayoutParams(Ui.px(148), Ui.px(80)));
-            p.setOnKeyListener(seasonKeys);
-            return new VH(p);
-        }
-
-        @Override public void onBindViewHolder(final VH h, int pos) {
-            final int num = seasonNums.get(pos);
-            h.btn.setLabel("Saison " + num);
-            h.btn.setOn(!trailerFocused && num == season);
-            h.btn.onFocus = new Runnable() {
-                @Override public void run() {
-                    if (num != season) showSeason(num);
-                }
-            };
-            h.btn.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    if (num != season) showSeason(num);
+            ChoiceItem it = new ChoiceItem(parent.getContext());
+            it.setLayoutParams(new RecyclerView.LayoutParams(Ui.px(380), Ui.px(66)));
+            final VH h = new VH(it);
+            it.setOnKeyListener(new View.OnKeyListener() {
+                @Override public boolean onKey(View v, int code, android.view.KeyEvent e) {
+                    int at = h.getBindingAdapterPosition();
+                    if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) return true;
+                    if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) return at <= 0;
+                    return code == android.view.KeyEvent.KEYCODE_DPAD_DOWN && at == seasonNums.size() - 1;
                 }
             });
+            it.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    int at = h.getBindingAdapterPosition();
+                    if (at != RecyclerView.NO_POSITION && at < seasonNums.size()) chooseSeason(seasonNums.get(at));
+                    closeSeasons();
+                }
+            });
+            return h;
+        }
+
+        @Override public void onBindViewHolder(VH h, int pos) {
+            h.item.set("Saison " + seasonNums.get(pos));
         }
 
         @Override public int getItemCount() {
@@ -858,8 +933,7 @@ public class DetailActivity extends Activity {
                     int at = h.getBindingAdapterPosition();
                     if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) {
                         if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
-                            int si = seasonNums.indexOf(season);
-                            if (si >= 0) focusSeason(si);
+                            seasonBtn.requestFocus();
                         }
                         return true;
                     }
@@ -891,6 +965,10 @@ public class DetailActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        if (popupOpen() && e.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK) {
+            if (e.getAction() == android.view.KeyEvent.ACTION_UP) closeSeasons();
+            return true;
+        }
         return super.dispatchKeyEvent(e) || Quiet.nav(this, e);
     }
 }
