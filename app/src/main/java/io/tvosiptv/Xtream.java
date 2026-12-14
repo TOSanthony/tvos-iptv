@@ -308,6 +308,12 @@ final class Xtream {
             if (info != null) {
                 d.plot = plotOf(info);
                 d.meta = meta(info);
+                JSONArray bd = info.optJSONArray("backdrop_path");
+                if (bd != null && bd.length() > 0) d.backdrop = bd.optString(0, "").trim();
+                else d.backdrop = str(info, "backdrop_path");
+                if (!d.backdrop.startsWith("http")) d.backdrop = "";
+                d.trailer = str(info, "youtube_trailer");
+                if (d.trailer.isEmpty()) d.trailer = str(info, "trailer");
             }
             String prefix = base + "/series/" + enc(s.user) + "/" + enc(s.pass) + "/";
             Object eps = o.opt("episodes");
@@ -354,7 +360,8 @@ final class Xtream {
             if (season <= 0) season = fallbackSeason;
             int num = e.optInt("episode_num", i + 1);
             JSONObject info = e.optJSONObject("info");
-            d.episodes.add(new Episode(season, num, str(e, "title"), prefix + id + "." + ext, plotOf(info)));
+            String pic = info == null ? "" : str(info, "movie_image");
+            d.episodes.add(new Episode(season, num, str(e, "title"), prefix + id + "." + ext, plotOf(info), pic.startsWith("http") ? pic : ""));
         }
     }
 }

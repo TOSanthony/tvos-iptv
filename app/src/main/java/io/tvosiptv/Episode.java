@@ -7,8 +7,15 @@ final class Episode {
     final String title;
     final String url;
     final String plot;
+    /** The server's picture of the episode, "" when it gives none. */
+    final String image;
 
     Episode(int season, int number, String title, String url, String plot) {
+        this(season, number, title, url, plot, "");
+    }
+
+    Episode(int season, int number, String title, String url, String plot, String image) {
+        this.image = image == null ? "" : image;
         this.season = season;
         this.number = number;
         this.title = title;

@@ -29,7 +29,6 @@ public class DetailActivity extends Activity {
     private Channel ch;
     private Source src;
     private boolean series;
-    private TextView plotView;
     private ScrollText moviePlot;
     private TextView metaView;
     private PanelButton play;
@@ -70,52 +69,7 @@ public class DetailActivity extends Activity {
             return;
         }
 
-        PosterCard poster = new PosterCard(this, 330, 495, false);
-        poster.bind(ch);
-        FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(Ui.px(330), Ui.px(495));
-        pp.leftMargin = Ui.px(90);
-        pp.topMargin = Ui.px(90);
-        root.addView(poster, pp);
-
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setClipChildren(false);
-        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        cp.leftMargin = Ui.px(480);
-        cp.topMargin = Ui.px(80);
-        cp.rightMargin = Ui.px(90);
-        cp.bottomMargin = Ui.px(30);
-        root.addView(col, cp);
-
-        TextView title = new TextView(this);
-        title.setText(ch.name);
-        title.setTextColor(Look.text());
-        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(58));
-        title.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
-        title.setMaxLines(2);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        col.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        metaView = new TextView(this);
-        metaView.setTextColor(Look.sub());
-        metaView.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(30));
-        metaView.setSingleLine(true);
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mp.topMargin = Ui.px(10);
-        col.addView(metaView, mp);
-
-        plotView = new TextView(this);
-        plotView.setTextColor(Look.text());
-        plotView.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(30));
-        plotView.setMaxLines(series ? 3 : 7);
-        plotView.setEllipsize(TextUtils.TruncateAt.END);
-        plotView.setLineSpacing(Ui.pf(6), 1f);
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        pl.topMargin = Ui.px(20);
-        col.addView(plotView, pl);
-
-        buildSeries(col);
-
+        buildSeriesScreen(root);
         setContentView(root);
         getWindow().getDecorView().setSoundEffectsEnabled(false);   // no Android navigation sounds
         // The list already gave a summary and a line of info: shown at once, the server completes them.
@@ -240,42 +194,145 @@ public class DetailActivity extends Activity {
         });
     }
 
-    private void buildSeries(LinearLayout col) {
+    /** A series' page, as tvOS's: its picture blurred behind, title, summary, poster, then trailer and seasons, episodes in a band. */
+    private void buildSeriesScreen(FrameLayout root) {
+        root.setBackgroundColor(0xFF000000);
+        backdropView = new android.widget.ImageView(this);
+        backdropView.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        root.addView(backdropView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        View veil = new View(this);
+        veil.setBackgroundColor(0x70000000);
+        root.addView(veil, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // The poster: it is also the picture behind when the server gives no backdrop.
+        final android.widget.ImageView pic = new android.widget.ImageView(this);
+        pic.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        FrameLayout.LayoutParams ppic = new FrameLayout.LayoutParams(Ui.px(308), Ui.px(400));
+        ppic.leftMargin = Ui.px(1452);
+        ppic.topMargin = Ui.px(160);
+        root.addView(pic, ppic);
+        if (ch.logo != null && ch.logo.startsWith("http")) {
+            Images.load(ch.logo, 400, 600, new Images.Got() {
+                @Override public void got(String u, android.graphics.Bitmap b) {
+                    if (isDestroyed()) return;
+                    pic.setImageBitmap(b);
+                    if (!backdropSet) setSoft(b);
+                }
+            });
+        }
+
+        TextView title = new TextView(this);
+        title.setText(ch.name);
+        title.setTextColor(0xFFFFFFFF);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(56));
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(Ui.px(960), ViewGroup.LayoutParams.WRAP_CONTENT);
+        tl.leftMargin = Ui.px(384);
+        tl.topMargin = Ui.px(100);
+        root.addView(title, tl);
+
+        metaView = new TextView(this);
+        metaView.setTextColor(0xFFD2D2D6);
+        metaView.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.pf(28));
+        metaView.setSingleLine(true);
+        metaView.setEllipsize(TextUtils.TruncateAt.END);
+        FrameLayout.LayoutParams ml = new FrameLayout.LayoutParams(Ui.px(960), ViewGroup.LayoutParams.WRAP_CONTENT);
+        ml.leftMargin = Ui.px(384);
+        ml.topMargin = Ui.px(184);
+        root.addView(metaView, ml);
+
+        moviePlot = new ScrollText(this, 30, 0xFFFFFFFF, 6);
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(Ui.px(860), Ui.px(190));
+        pl.leftMargin = Ui.px(384);
+        pl.topMargin = Ui.px(262);
+        root.addView(moviePlot, pl);
+
+        // Bande-annonce, then the seasons, one row.
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setClipChildren(false);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(Ui.px(1500), Ui.px(110));
+        rl.leftMargin = Ui.px(376);
+        rl.topMargin = Ui.px(520);
+        root.addView(row, rl);
+
+        trailerBtn = new PanelButton(this, "Bande-annonce", 0, 80, 30, 10);
+        trailerBtn.setVisibility(View.GONE);
+        trailerBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                openTrailer();
+            }
+        });
+        trailerBtn.setOnKeyListener(seasonKeys);
+        LinearLayout.LayoutParams tb = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tb.rightMargin = Ui.px(40);
+        row.addView(trailerBtn, tb);
+
         seasonsRv = new RecyclerView(this);
         seasonsRv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
         seasonsRv.setClipToPadding(false);
         seasonsRv.setClipChildren(false);
         seasonsRv.setItemAnimator(null);
         seasonsRv.setFocusable(false);
-        seasonsRv.setPadding(Ui.px(6), Ui.px(8), Ui.px(6), Ui.px(8));
+        seasonsRv.setPadding(Ui.px(6), Ui.px(14), Ui.px(6), Ui.px(14));
         seasonsRv.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State s) {
                 out.set(0, 0, Ui.px(16), 0);
             }
         });
         seasonsRv.setAdapter(new SeasonAdapter());
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(84));
-        sp.topMargin = Ui.px(20);
-        col.addView(seasonsRv, sp);
+        row.addView(seasonsRv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        // The band at the foot: the episodes of the season shown.
+        View band = new View(this);
+        band.setBackgroundColor(0x99000000);
+        root.addView(band, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(320), Gravity.BOTTOM));
         epsRv = new RecyclerView(this);
-        epsRv.setLayoutManager(new LinearLayoutManager(this));
+        epsRv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
         epsRv.setClipToPadding(false);
-        // Clipped to its own bounds (by the box around it too): scrolled up, the rows must not slide over the seasons.
-        epsRv.setClipChildren(true);
+        epsRv.setClipChildren(false);
         epsRv.setItemAnimator(null);
         epsRv.setFocusable(false);
-        epsRv.setPadding(0, Ui.px(10), 0, Ui.px(40));
+        epsRv.setPadding(Ui.px(80), Ui.px(20), Ui.px(80), Ui.px(20));
         epsRv.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override public void getItemOffsets(Rect out, View v, RecyclerView p, RecyclerView.State s) {
-                out.set(0, 0, 0, Ui.px(14));
+                out.set(0, 0, Ui.px(40), 0);
             }
         });
         epsRv.setAdapter(new EpisodeAdapter());
-        FrameLayout epsBox = new FrameLayout(this);
-        epsBox.setClipChildren(true);
-        epsBox.addView(epsRv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        col.addView(epsBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        FrameLayout.LayoutParams el = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(320), Gravity.BOTTOM);
+        el.bottomMargin = Ui.px(0);
+        root.addView(epsRv, el);
+    }
+
+    /** The seasons' row: Down goes to the episodes, Up stays, Left on the first / Right on the last stay put. */
+    private final View.OnKeyListener seasonKeys = new View.OnKeyListener() {
+        @Override public boolean onKey(View v, int code, android.view.KeyEvent e) {
+            if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) return true;
+            if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                    int first = ((LinearLayoutManager) epsRv.getLayoutManager()).findFirstCompletelyVisibleItemPosition();
+                    RecyclerView.ViewHolder h = epsRv.findViewHolderForAdapterPosition(Math.max(0, first));
+                    if (h != null) h.itemView.requestFocus();
+                }
+                return true;
+            }
+            return false;
+        }
+    };
+
+    private boolean backdropSet;
+
+    /** The picture behind, softened: a small copy blown up again (no blur library, nothing heavy). */
+    private void setSoft(android.graphics.Bitmap b) {
+        if (backdropView == null || b == null || b.getWidth() < 2) return;
+        int sh = Math.max(2, 40 * b.getHeight() / b.getWidth());
+        android.graphics.Bitmap tiny = android.graphics.Bitmap.createScaledBitmap(b, 40, sh, true);
+        android.graphics.Bitmap mid = android.graphics.Bitmap.createScaledBitmap(tiny, 320, sh * 8, true);
+        backdropView.setImageBitmap(mid);
     }
 
     /** Reads the summary (and the episodes) from the server, or from the M3U list already read. */
@@ -364,12 +421,11 @@ public class DetailActivity extends Activity {
     }
 
     private void setPlot(CharSequence t) {
-        if (moviePlot != null) moviePlot.setText(t.toString());
-        else plotView.setText(t);
+        moviePlot.setText(t.toString());
     }
 
     private CharSequence plotText() {
-        return moviePlot != null ? moviePlot.getText() : plotView.getText();
+        return moviePlot.getText();
     }
 
     private void tmdbPlot() {
@@ -390,14 +446,18 @@ public class DetailActivity extends Activity {
         String plot = d.plot.isEmpty() ? ch.plot : d.plot;
         metaView.setText(d.meta.isEmpty() ? ch.info : d.meta);
         setPlot(plot);
-        if (backdropView != null) {
-            trailer = d.trailer;
-            labels();
-        }
+        trailer = d.trailer;
+        labels();
         if (backdropView != null && !d.backdrop.isEmpty()) {
             Images.wide(d.backdrop, new Images.Got() {
                 @Override public void got(String u, android.graphics.Bitmap b) {
-                    if (!isDestroyed()) backdropView.setImageBitmap(b);
+                    if (isDestroyed()) return;
+                    if (series) {
+                        backdropSet = true;
+                        setSoft(b);
+                    } else {
+                        backdropView.setImageBitmap(b);
+                    }
                 }
             });
         }
@@ -441,7 +501,7 @@ public class DetailActivity extends Activity {
         for (int i = 0; i < seasonsRv.getChildCount(); i++) {
             View v = seasonsRv.getChildAt(i);
             int p = seasonsRv.getChildAdapterPosition(v);
-            if (p >= 0 && p < seasonNums.size()) ((PillView) v).setOn(seasonNums.get(p) == s);
+            if (p >= 0 && p < seasonNums.size()) ((PanelButton) v).setOn(seasonNums.get(p) == s);
         }
     }
 
@@ -458,6 +518,10 @@ public class DetailActivity extends Activity {
 
     private void labels() {
         long r = Resume.get(ch.url);
+        if (series) {
+            trailerBtn.setVisibility(!trailer.isEmpty() ? View.VISIBLE : View.GONE);
+            return;
+        }
         if (backdropView != null) {
             // The page of a film: Lecture from the start, and under it Reprendre where the person stopped.
             play.setLabel(r < 0 ? "Revoir" : "Lecture");
@@ -467,8 +531,6 @@ public class DetailActivity extends Activity {
             trailerBtn.setVisibility(!trailer.isEmpty() ? View.VISIBLE : View.GONE);
             return;
         }
-        play.setLabel(r > 0 ? "Reprendre à " + Resume.time(r) : r < 0 ? "Revoir" : "Lecture");
-        again.setVisibility(r > 0 ? View.VISIBLE : View.GONE);
     }
 
     private void playMovie() {
@@ -495,30 +557,35 @@ public class DetailActivity extends Activity {
 
     private final class SeasonAdapter extends RecyclerView.Adapter<SeasonAdapter.VH> {
         final class VH extends RecyclerView.ViewHolder {
-            final PillView pill;
+            final PanelButton btn;
 
-            VH(PillView p) {
+            VH(PanelButton p) {
                 super(p);
-                pill = p;
+                btn = p;
             }
         }
 
         @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
-            Context c = parent.getContext();
-            PillView p = new PillView(c, "", 28);
-            p.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.px(64)));
+            PanelButton p = new PanelButton(parent.getContext(), "", 148, 80, 30, 10);
+            p.setLayoutParams(new RecyclerView.LayoutParams(Ui.px(148), Ui.px(80)));
+            p.setOnKeyListener(seasonKeys);
             return new VH(p);
         }
 
         @Override public void onBindViewHolder(final VH h, int pos) {
             final int num = seasonNums.get(pos);
-            h.pill.setLabel("Saison " + num);
-            h.pill.setOn(num == season);
-            h.pill.focusListener = new PillView.FocusListener() {
-                @Override public void focused(PillView v) {
+            h.btn.setLabel("Saison " + num);
+            h.btn.setOn(num == season);
+            h.btn.onFocus = new Runnable() {
+                @Override public void run() {
                     if (num != season) showSeason(num);
                 }
             };
+            h.btn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (num != season) showSeason(num);
+                }
+            });
         }
 
         @Override public int getItemCount() {
@@ -528,28 +595,32 @@ public class DetailActivity extends Activity {
 
     private final class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.VH> {
         final class VH extends RecyclerView.ViewHolder {
-            final RowView row;
+            final EpisodeCard card;
 
-            VH(RowView r) {
+            VH(EpisodeCard r) {
                 super(r);
-                row = r;
+                card = r;
             }
         }
 
         @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
-            RowView r = new RowView(parent.getContext());
-            r.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(84)));
+            EpisodeCard r = new EpisodeCard(parent.getContext());
+            r.setLayoutParams(new RecyclerView.LayoutParams(Ui.px(EpisodeCard.W), Ui.px(EpisodeCard.H)));
             final VH h = new VH(r);
-            // Up from the first episode goes to the button of the season being read, not to the nearest one.
+            // Up goes to the button of the season being read; the ends of the row stay put.
             r.setOnKeyListener(new View.OnKeyListener() {
                 @Override public boolean onKey(View v, int code, android.view.KeyEvent e) {
-                    if (code != android.view.KeyEvent.KEYCODE_DPAD_UP || h.getBindingAdapterPosition() != 0) return false;
-                    if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
-                        RecyclerView.ViewHolder sv = seasonsRv.findViewHolderForAdapterPosition(seasonNums.indexOf(season));
-                        if (sv != null) sv.itemView.requestFocus();
-                        else return false;
+                    int at = h.getBindingAdapterPosition();
+                    if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) {
+                        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                            RecyclerView.ViewHolder sv = seasonsRv.findViewHolderForAdapterPosition(seasonNums.indexOf(season));
+                            if (sv != null) sv.itemView.requestFocus();
+                        }
+                        return true;
                     }
-                    return true;
+                    if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN) return true;
+                    if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT && at == 0) return true;
+                    return code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT && at == cur.size() - 1;
                 }
             });
             return h;
@@ -558,9 +629,25 @@ public class DetailActivity extends Activity {
         @Override public void onBindViewHolder(final VH h, int pos) {
             final Episode e = cur.get(pos);
             long r = Resume.get(e.url);
-            h.row.set("E" + e.number + (e.title == null || e.title.trim().isEmpty() ? "" : " · " + e.title.trim()),
+            h.card.set("E" + e.number + (e.title == null || e.title.trim().isEmpty() ? "" : " · " + e.title.trim()),
                     r < 0 ? "Vu" : r > 0 ? "Reprendre à " + Resume.time(r) : "");
-            h.row.setOnClickListener(new View.OnClickListener() {
+            h.card.setPicture(null);
+            h.card.wants = e.image;
+            if (!e.image.isEmpty()) {
+                android.graphics.Bitmap have = Images.peek(e.image);
+                if (have != null) {
+                    h.card.setPicture(have);
+                } else {
+                    final EpisodeCard card = h.card;
+                    final String url = e.image;
+                    Images.load(url, 480, 270, new Images.Got() {
+                        @Override public void got(String u, android.graphics.Bitmap b) {
+                            if (!isDestroyed() && url.equals(card.wants)) card.setPicture(b);
+                        }
+                    });
+                }
+            }
+            h.card.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     int p = h.getBindingAdapterPosition();
                     if (p != RecyclerView.NO_POSITION && p < cur.size()) playEpisode(cur.get(p));

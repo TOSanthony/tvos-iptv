@@ -14,11 +14,27 @@ final class PanelButton extends View {
     private final Paint tx = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private String label;
+    private final int wDesign, hDesign;
+    private final float radius;
+    private final float zoomX, zoomY;
+    private boolean on;
+    /** Runs when the button gets the focus (a season button shows its season). */
+    Runnable onFocus;
 
     PanelButton(Context c, String label) {
+        this(c, label, 360, 66, 38, 14);
+    }
+
+    /** wDesign 0: as wide as the text needs. */
+    PanelButton(Context c, String label, int wDesign, int hDesign, float textDesign, float radiusDesign) {
         super(c);
         this.label = label;
-        tx.setTextSize(Ui.pf(38));
+        this.wDesign = wDesign;
+        this.hDesign = hDesign;
+        this.radius = radiusDesign;
+        this.zoomX = 1.083f;
+        this.zoomY = 1.077f;
+        tx.setTextSize(Ui.pf(textDesign));
         tx.setTextAlign(Paint.Align.CENTER);
         tx.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         setFocusable(true);
@@ -28,24 +44,35 @@ final class PanelButton extends View {
 
     void setLabel(String s) {
         label = s;
+        if (wDesign == 0) requestLayout();
         invalidate();
     }
 
+    /** The chosen one (a season) among its neighbours: a little lighter at rest. */
+    void setOn(boolean v) {
+        if (on != v) {
+            on = v;
+            invalidate();
+        }
+    }
+
     @Override protected void onMeasure(int w, int h) {
-        setMeasuredDimension(Ui.px(360), Ui.px(66));
+        int width = wDesign > 0 ? Ui.px(wDesign) : (int) tx.measureText(label) + 2 * Ui.px(40);
+        setMeasuredDimension(width, Ui.px(hDesign));
     }
 
     @Override protected void onFocusChanged(boolean gained, int direction, Rect previous) {
         super.onFocusChanged(gained, direction, previous);
         // 390 x 71 against 360 x 66.
-        animate().scaleX(gained ? 1.083f : 1f).scaleY(gained ? 1.077f : 1f).setDuration(120).start();
+        animate().scaleX(gained ? zoomX : 1f).scaleY(gained ? zoomY : 1f).setDuration(120).start();
         invalidate();
+        if (gained && onFocus != null) onFocus.run();
     }
 
     @Override protected void onDraw(Canvas c) {
         r.set(0, 0, getWidth(), getHeight());
-        bg.setColor(isFocused() ? 0xFFECECEC : 0xB3858588);
-        c.drawRoundRect(r, Ui.pf(14), Ui.pf(14), bg);
+        bg.setColor(isFocused() ? 0xFFECECEC : on ? 0xD9A4A4A8 : 0xB3858588);
+        c.drawRoundRect(r, Ui.pf(radius), Ui.pf(radius), bg);
         tx.setColor(0xFF1C1C1E);
         c.drawText(label, getWidth() / 2f, getHeight() / 2f - (tx.descent() + tx.ascent()) / 2f, tx);
     }
