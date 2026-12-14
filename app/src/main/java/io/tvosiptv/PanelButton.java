@@ -74,7 +74,7 @@ final class PanelButton extends View {
         r.set(0, 0, getWidth(), getHeight());
         if (on || isFocused()) {   // white buttons float: a soft shadow under them, drawn by hand (no layer, no allocation)
             for (int i = 4; i >= 1; i--) {
-                bg.setColor(0x16000000);
+                bg.setColor(0x22000000);
                 float g = Ui.pf(i * 3f);
                 shadow.set(-g, -g + Ui.pf(7), r.width() + g, r.height() + g + Ui.pf(7));
                 c.drawRoundRect(shadow, Ui.pf(radius) + g, Ui.pf(radius) + g, bg);
