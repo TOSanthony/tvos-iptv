@@ -369,6 +369,13 @@ public class DetailActivity extends Activity {
             super(c);
         }
 
+        /** Scrolling to a button leaves room for its zoom and shadow on both sides, so the left edge never cuts it. */
+        @Override protected int computeScrollDeltaToGetChildRectOnScreen(android.graphics.Rect rect) {
+            rect.left -= Ui.px(16);
+            rect.right += Ui.px(16);
+            return super.computeScrollDeltaToGetChildRectOnScreen(rect);
+        }
+
         @Override protected void dispatchDraw(android.graphics.Canvas c) {
             c.save();
             c.clipRect(getScrollX(), -Ui.px(60), getScrollX() + getWidth() + Ui.px(40), getHeight() + Ui.px(60));
