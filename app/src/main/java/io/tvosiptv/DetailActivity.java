@@ -247,7 +247,7 @@ public class DetailActivity extends Activity {
         root.addView(metaView, ml);
 
         moviePlot = new ScrollText(this, 30, 0xFFFFFFFF, 6);
-        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(Ui.px(860), Ui.px(190));
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(Ui.px(860), Ui.px(279));   // down to 30 px above the seasons, as far as the title is above it
         pl.leftMargin = Ui.px(384);
         pl.topMargin = Ui.px(319);
         root.addView(moviePlot, pl);
